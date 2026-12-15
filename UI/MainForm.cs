@@ -58,6 +58,7 @@ internal sealed class MainForm : Form
     private string? _selectedKey;
     private string _view = "Dashboard";
     private bool _exitRequested;
+    private bool _wasMinimized;
     private bool _balloonShown;
     private readonly bool _startHidden;
 
@@ -300,6 +301,16 @@ internal sealed class MainForm : Form
         _timer.Interval = Math.Max(1000, _settings.SampleSeconds * 1000);
         _timer.Tick += (_, _) => Safe(Tick);
         _timer.Start();
+        Resize += (_, _) =>
+        {
+            if (WindowState == FormWindowState.Minimized) _wasMinimized = true;
+            else if (_wasMinimized && WindowState == FormWindowState.Normal && Visible)
+            {
+                _wasMinimized = false;
+                _list.Invalidate(true);
+                Safe(Tick);
+            }
+        };
         Shown += (_, _) =>
         {
             _emptyPainter.ReleaseHandle();
@@ -1181,6 +1192,7 @@ internal sealed class MainForm : Form
         Visible = true;
         WindowState = FormWindowState.Normal;
         Activate();
+        _list.Invalidate(true);
         Safe(Tick);
     }
 
@@ -1214,7 +1226,7 @@ internal sealed class MainForm : Form
     {
         _snapshot = _service.Capture();
         _engine.Evaluate(_snapshot);
-        RefreshList();
+        if (Visible && WindowState == FormWindowState.Normal) RefreshList();
         UpdateRamLabel();
         UpdateActionButtons();
     }
