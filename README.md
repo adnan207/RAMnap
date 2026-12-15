@@ -36,9 +36,21 @@ Pekerjaan aktif tidak disentuh:
 - Tombol **Kunci** per grup: grup terkunci tidak disentuh otomatis sama sekali.
 - Proses sistem (Defender, DWM, Explorer, csrss, dan sejenisnya) tidak pernah disentuh.
 
-## Cara menjalankan
+## Download
 
-Butuh Windows 10 atau 11, x64. Build di folder `dist` adalah single-file self-contained, tidak perlu .NET Runtime di komputer target.
+Untuk Windows 10 atau 11, x64. Tidak perlu .NET Runtime di komputer target.
+
+1. Unduh `RAMnap.exe` dari [Release terbaru](https://github.com/adnan207/RAMnap/releases/latest).
+2. Jalankan file tersebut. Program langsung masuk ke tray dan membuka dashboard.
+3. Klik X untuk menyembunyikan dashboard ke tray. Program tetap berjalan di tray sampai dipilih keluar dari menu tray.
+
+Exe belum ditandatangani digital, jadi Windows SmartScreen mungkin menampilkan peringatan saat pertama dijalankan. Pilih **More info** lalu **Run anyway** bila Anda yakin mengunduh dari repo ini.
+
+Opsional, autostart saat login Windows: buat shortcut ke `RAMnap.exe` di folder `shell:startup`. Untuk pengguna yang clone repo ini, `install.ps1` di bawah memasang autostart lewat Scheduled Task.
+
+## Cara menjalankan dari source
+
+Build di folder `dist` adalah single-file self-contained:
 
 ```
 dist\RAMnap.exe
