@@ -1,0 +1,104 @@
+<p align="center">
+  <img src="Assets/ramnap-brand.png" alt="RAMnap" width="220">
+</p>
+
+<h1 align="center">RAMnap</h1>
+
+<p align="center">
+  Tidurkan app background, bangunkan saat dibutuhkan.<br>
+  Program tray Windows yang menekan penggunaan RAM tanpa menutup app atau tab apa pun.
+</p>
+
+<p align="center">
+  <img src="docs/dashboard.png" alt="Dashboard RAMnap" width="860">
+</p>
+
+## Fitur
+
+- **Dashboard per aplikasi**: grup proses per app lengkap dengan RAM yang dipakai, jumlah proses, status dan keterangan dalam bahasa manusia (Aktif, Diam, Terbuka, Deep-sleep).
+- **Trim working set**: halaman idle proses background didorong keluar RAM ke pagefile atau memory compression. Angka di Task Manager turun, pekerjaan tidak berhenti.
+- **Deep-sleep**: proses app yang benar-benar idle dibekukan. State utuh dan app bangun otomatis dalam hitungan detik saat kembali dibuka atau masuk foreground.
+- **Mode hemat**: EcoQoS dan prioritas rendah membatasi kecepatan proses background yang dipilih.
+- **Aksi per app**: Tidurkan, Bangunkan, Trim, Mode hemat, dan Kunci dari tabel dashboard.
+- **Aksi global**: Tidurkan diam (semua yang idle) dan Bangunkan semua.
+- **Otomatis**: app background yang idle selama durasi yang disetel akan deep-sleep sendiri. Trim darurat berjalan saat RAM menyentuh batas yang disetel.
+- **Tray**: klik X menyembunyikan dashboard ke tray, program tetap berjalan. Klik dua kali ikon tray untuk membuka lagi, keluar sepenuhnya dari menu tray.
+- **Tab Proses, Riwayat, Pengaturan**: tabel diperbesar, catatan aktivitas, dan pengaturan otomatis dalam satu window.
+
+## Pengaman
+
+Pekerjaan aktif tidak disentuh:
+
+- App foreground dan app dengan window yang masih terlihat tidak pernah dibekukan.
+- Grup yang CPU atau I/O-nya aktif (download, export, rendering) terdeteksi aktif dan tidak ditidurkan.
+- **Spotify, Brave, Chrome, dan Edge tidak pernah di-auto-suspend**, musik dan proses network browser tetap hidup. Ketiganya hanya bisa di-trim, atau di-suspend manual.
+- Pemilik socket TCP LISTEN (dev server Node, Bun, dan sejenisnya) tidak pernah dibekukan.
+- Tombol **Kunci** per grup: grup terkunci tidak disentuh otomatis sama sekali.
+- Proses sistem (Defender, DWM, Explorer, csrss, dan sejenisnya) tidak pernah disentuh.
+
+## Cara menjalankan
+
+Butuh Windows 10 atau 11, x64. Build di folder `dist` adalah single-file self-contained, tidak perlu .NET Runtime di komputer target.
+
+```
+dist\RAMnap.exe
+```
+
+Atau pasang sebagai program yang mulai bersama Windows:
+
+```
+.\install.ps1
+.\uninstall.ps1
+```
+
+## Pengaturan
+
+Tersimpan di `%LOCALAPPDATA%\RAMnap\settings.json`:
+
+- auto deep-sleep aktif atau mati
+- trim darurat aktif atau mati
+- detik idle sebelum deep-sleep otomatis (default 60)
+- batas RAM untuk trim darurat dalam persen (default 90)
+- daftar grup yang dikunci
+- daftar grup yang tidak pernah di-auto-suspend
+
+## Mode diagnostik
+
+```
+RAMnap.exe --selftest
+RAMnap.exe --grouptest gemini
+```
+
+`--selftest` mengambil snapshot grup dan menguji trim, suspend, resume pada proses ping kosong. `--grouptest <grup>` melakukan trim dan suspend pada satu grup lalu resume, lengkap dengan pengukuran before dan after. Hasil ditulis ke `selftest-result.txt` dan `grouptest-result.txt` di folder exe.
+
+## Build dari source
+
+Butuh .NET SDK 8 atau lebih baru. Tidak ada dependensi NuGet eksternal.
+
+```
+.\publish.ps1
+```
+
+Perintah itu menghasilkan `dist\RAMnap.exe` untuk Windows x64. Untuk build biasa:
+
+```
+dotnet build -c Release
+```
+
+## Struktur proyek
+
+| Path | Isi |
+|---|---|
+| `Program.cs` | Entry point, mode selftest dan grouptest, single-instance |
+| `UI/MainForm.cs` | Dashboard WinForms: hero RAM, tabel grup, aksi, pengaturan, log |
+| `Core/Models.cs` | Model snapshot, grup proses, dan pengaturan |
+| `Core/SnapshotService.cs` | Mengambil snapshot proses dan status memori sistem |
+| `Core/RamEngine.cs` | Keputusan trim, suspend, eco, dan pengaman per grup |
+| `Native/NativeMethods.cs` | P/Invoke Windows: suspend, trim, EcoQoS, hook foreground |
+| `tests/` | Program repro terpisah untuk skenario sleep, wake, dan foreground |
+| `Assets/` | Ikon aplikasi dan gambar brand |
+| `install.ps1`, `uninstall.ps1` | Pasang dan lepas autostart saat login Windows |
+
+## Lisensi
+
+Belum ada file lisensi. Semua hak cipta dilindungi pemilik repo.

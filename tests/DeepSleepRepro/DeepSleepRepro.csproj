@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\Core\Models.cs" Link="Models.cs" />
+    <Compile Include="..\..\Core\RamEngine.cs" Link="RamEngine.cs" />
+    <Compile Include="..\..\Native\NativeMethods.cs" Link="NativeMethods.cs" />
+  </ItemGroup>
+</Project>
