@@ -3,6 +3,7 @@ obj/
 **/bin/
 **/obj/
 dist/
+dist-installer/
 *.user
 .vs/
 *.bak

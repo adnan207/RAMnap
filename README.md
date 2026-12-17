@@ -40,13 +40,13 @@ Pekerjaan aktif tidak disentuh:
 
 Untuk Windows 10 atau 11, x64. Tidak perlu .NET Runtime di komputer target.
 
-1. Unduh `RAMnap.exe` dari [Release terbaru](https://github.com/adnan207/RAMnap/releases/latest).
-2. Jalankan file tersebut. Program langsung masuk ke tray dan membuka dashboard.
-3. Klik X untuk menyembunyikan dashboard ke tray. Program tetap berjalan di tray sampai dipilih keluar dari menu tray.
+1. Unduh `RAMnap-Setup.exe` dari [Release terbaru](https://github.com/adnan207/RAMnap/releases/latest) dan jalankan.
+2. Installer memasang RAMnap ke `%LOCALAPPDATA%\Programs\RAMnap` (per-user, tanpa perlu admin), membuat shortcut di Start Menu, dan menawarkan opsi **startup**: RAMnap ikut berjalan otomatis (mode `--background`, langsung ke tray) setiap login Windows lewat key `HKCU\...\Run` — terlihat di Task Manager tab Startup.
+3. Klik X untuk menyembunyikan dashboard ke tray. Program tetap berjalan di tray sampai dipilih keluar dari menu tray. Uninstall lewat Settings > Apps; file setting di `%LOCALAPPDATA%\RAMnap\settings.json` tidak ikut terhapus.
 
-Exe belum ditandatangani digital, jadi Windows SmartScreen mungkin menampilkan peringatan saat pertama dijalankan. Pilih **More info** lalu **Run anyway** bila Anda yakin mengunduh dari repo ini.
+Setup belum ditandatangani digital, jadi Windows SmartScreen mungkin menampilkan peringatan saat pertama dijalankan. Pilih **More info** lalu **Run anyway** bila Anda yakin mengunduh dari repo ini.
 
-Opsional, autostart saat login Windows: buat shortcut ke `RAMnap.exe` di folder `shell:startup`. Untuk pengguna yang clone repo ini, `install.ps1` di bawah memasang autostart lewat Scheduled Task.
+Untuk pengguna yang clone repo ini, `install.ps1` memasang binary yang sama plus startup yang sama tanpa installer.
 
 ## Cara menjalankan dari source
 
@@ -91,7 +91,13 @@ Butuh .NET SDK 8 atau lebih baru. Tidak ada dependensi NuGet eksternal.
 .\publish.ps1
 ```
 
-Perintah itu menghasilkan `dist\RAMnap.exe` untuk Windows x64. Untuk build biasa:
+Perintah itu menghasilkan `dist\RAMnap.exe` untuk Windows x64. Untuk membuat installer-nya (`dist-installer\RAMnap-Setup.exe`, butuh Inno Setup 6 — otomatis dipasang lewat winget bila belum ada):
+
+```
+.\build-installer.ps1
+```
+
+Untuk build biasa:
 
 ```
 dotnet build -c Release
@@ -109,7 +115,8 @@ dotnet build -c Release
 | `Native/NativeMethods.cs` | P/Invoke Windows: suspend, trim, EcoQoS, hook foreground |
 | `tests/` | Program repro terpisah untuk skenario sleep, wake, dan foreground |
 | `Assets/` | Ikon aplikasi dan gambar brand |
-| `install.ps1`, `uninstall.ps1` | Pasang dan lepas autostart saat login Windows |
+| `installer/RAMnap.iss`, `build-installer.ps1` | Installer Inno Setup per-user + startup saat login |
+| `install.ps1`, `uninstall.ps1` | Pasang dan lepas autostart saat login Windows tanpa installer |
 
 ## Lisensi
 
