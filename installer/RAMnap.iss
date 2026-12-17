@@ -13,7 +13,7 @@
 AppId={{9C8512EA-0232-4095-8ADC-DA685B88BAD3}
 AppName={#MyAppName}
 AppVersion={#AppVersion}
-AppPublisher=RAMnap
+AppPublisher=Adnan Syarif D.
 DefaultDirName={localappdata}\Programs\RAMnap
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
