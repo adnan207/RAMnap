@@ -194,7 +194,7 @@ internal sealed class MainForm : Form
         AddGlobal("\u2600 Bangunkan semua", () => { if (_snapshot != null) _engine.ResumeAll(_snapshot); });
         buttonsPanel.Resize += (_, _) => Safe(() =>
         {
-            if (_view != "Dashboard" || _root.RowStyles.Count < 4) return;
+            if (_view != "Dashboard" || _root.RowStyles.Count < 4 || WindowState != FormWindowState.Normal) return;
             int bottom = 0;
             foreach (Control c in buttonsPanel.Controls) bottom = Math.Max(bottom, c.Bottom + c.Margin.Bottom);
             int needed = _lblSelected.Height + buttonsPanel.Padding.Top + bottom + buttonsPanel.Padding.Bottom + 8;
