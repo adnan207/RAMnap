@@ -79,6 +79,8 @@ Tersimpan di `%LOCALAPPDATA%\RAMnap\settings.json`:
 - daftar grup yang dikunci
 - daftar grup yang tidak pernah di-auto-suspend
 
+Proses yang sedang di-deep-sleep dicatat di `suspended.json` di folder yang sama, ditulis **sebelum** proses dibekukan. Bila RAMnap crash atau ditutup paksa, startup berikutnya membaca daftar itu dan langsung membangunkan semuanya (pid diverifikasi dari nama + waktu mulai proses agar tidak salah membangunkan proses lain yang memakai ulang pid), lalu membersihkan daftarnya.
+
 ## Mode diagnostik
 
 ```
@@ -87,6 +89,8 @@ RAMnap.exe --grouptest gemini
 ```
 
 `--selftest` mengambil snapshot grup dan menguji trim, suspend, resume pada proses ping kosong. `--grouptest <grup>` melakukan trim dan suspend pada satu grup lalu resume, lengkap dengan pengukuran before dan after. Hasil ditulis ke `selftest-result.txt` dan `grouptest-result.txt` di folder exe.
+
+Mode pemulihan untuk skrip install/uninstall: `RAMnap.exe --wake-all` membangunkan semua proses yang tercatat di `suspended.json` lalu keluar (exit code 2 bila ada yang gagal dibangunkan), dan `RAMnap.exe --exit` meminta instance yang sedang berjalan keluar secara graceful — jalur yang sama dengan menu tray "Keluar", bukan force-kill.
 
 ## Build dari source
 
@@ -112,12 +116,18 @@ dotnet build -c Release
 
 | Path | Isi |
 |---|---|
-| `Program.cs` | Entry point, mode selftest dan grouptest, single-instance |
-| `UI/MainForm.cs` | Dashboard WinForms: hero RAM, tabel grup, aksi, pengaturan, log |
+| `Program.cs` | Entry point, mode selftest/grouptest/wake-all/exit, single-instance, recovery startup |
+| `UI/MainForm.cs` | Dashboard WinForms: layout, navigasi tab, tick, aksi global, pengaturan, log |
+| `UI/MainForm.List.cs` | Tabel grup: refresh daftar, ikon per app, status ("Deep-sleep", "Diam", …), owner-draw |
+| `UI/MainForm.Tray.cs` | Tray icon + menu, sinyal keluar graceful, closing (resume-all lalu keluar) |
+| `UI/Controls/` | Kontrol kustom: `HeroPanel`, `RamButton`, `NavTabButton`, `DarkCheckBox`, `DarkNumericUpDown`, `ListEmptyPainter` |
+| `UI/Theme.cs` | Palet warna dan helper bentuk (rounded rect) bersama |
 | `Core/Models.cs` | Model snapshot, grup proses, dan pengaturan |
 | `Core/SnapshotService.cs` | Mengambil snapshot proses dan status memori sistem |
 | `Core/RamEngine.cs` | Keputusan trim, suspend, eco, dan pengaman per grup |
-| `Native/NativeMethods.cs` | P/Invoke Windows: suspend, trim, EcoQoS, hook foreground |
+| `Core/SuspendedProcessStore.cs` | Daftar proses beku persisten (`suspended.json`) + recovery orphan saat startup |
+| `Core/AppSettingsStore.cs` | Load/save `settings.json` dengan error yang dilaporkan, bukan ditelan |
+| `Native/NativeMethods.cs` | P/Invoke Windows: suspend, trim, EcoQoS, hook foreground, resume terperinci |
 | `tests/` | Program repro terpisah untuk skenario sleep, wake, dan foreground |
 | `Assets/` | Ikon aplikasi dan gambar brand |
 | `installer/RAMnap.iss`, `build-installer.ps1` | Installer Inno Setup per-user + startup saat login |

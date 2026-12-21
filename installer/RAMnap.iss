@@ -47,16 +47,27 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Jalankan RAMnap"; Flags: nowait postinstall skipifsilent
 
-[UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#MyAppExeName} /F"; Flags: runhidden; RunOnceId: "KillRAMnap"
-
 [Code]
-procedure KillRAMnap();
+{ Penghentian graceful: minta instance berjalan keluar via sinyal bernama
+  (RAMnap.exe --exit — jalur yang sama dengan menu tray "Keluar", termasuk
+  membangunkan semua proses beku), lalu --wake-all dari disk sebagai jaring
+  pengaman bila UI macet. SENGAJA tanpa taskkill /F: proses beku tidak boleh
+  ditinggalkan menggantung. Catatan: binary versi lama (sebelum dukungan
+  --exit/--wake-all) tidak merespons sinyal ini; saat upgrade dari versi lama
+  setup akan menawarkan dialog file sedang dipakai bawaan Inno seperti biasa. }
+procedure GracefulStopRAMnap();
 var
   ResultCode: Integer;
+  ExePath: String;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM RAMnap.exe /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(300);
+  ExePath := ExpandConstant('{app}\{#MyAppExeName}');
+  if FileExists(ExePath) then
+  begin
+    Exec(ExePath, '--exit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(3000);
+    Exec(ExePath, '--wake-all', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(500);
+  end;
 end;
 
 procedure RemoveOldInstall();
@@ -70,7 +81,7 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  KillRAMnap();
+  GracefulStopRAMnap();
   RemoveOldInstall();
   Result := '';
 end;
@@ -78,5 +89,5 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
-    KillRAMnap();
+    GracefulStopRAMnap();
 end;

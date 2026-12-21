@@ -55,5 +55,5 @@ try
 finally
 {
     NativeMethods.Resume((uint)ping.Id);
-    try { ping.Kill(); } catch { }
+    try { ping.Kill(); } catch (Exception ex) { Console.WriteLine($"Kill ping gagal: {ex.Message}"); }
 }

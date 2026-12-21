@@ -101,6 +101,6 @@ finally
 {
     NativeMethods.Resume((uint)root.Id);
     NativeMethods.Resume((uint)child.Id);
-    try { root.Kill(); } catch { }
-    try { child.Kill(); } catch { }
+    try { root.Kill(); } catch (Exception ex) { Console.WriteLine($"Kill root gagal: {ex.Message}"); }
+    try { child.Kill(); } catch (Exception ex) { Console.WriteLine($"Kill child gagal: {ex.Message}"); }
 }

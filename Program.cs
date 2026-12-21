@@ -6,6 +6,15 @@ using Ramnap.UI;
 
 namespace Ramnap;
 
+/// <summary>Nama objek bernama (named event) untuk komunikasi antar-instance:
+/// proses kedua (mis. dari install.ps1 / --exit) meminta instance yang sedang
+/// berjalan keluar secara graceful — jalur keluar yang sama dengan menu tray
+/// "Keluar", termasuk membangunkan semua proses beku.</summary>
+internal static class AppSignals
+{
+    public const string ExitRequested = "Local\\RAMnap-ExitSignal";
+}
+
 internal static class Program
 {
     [DllImport("user32.dll")]
@@ -15,18 +24,43 @@ internal static class Program
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [STAThread]
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
+        // Mode recover/sinyal dipakai skrip install/uninstall: tidak butuh GUI,
+        // tidak butuh mutex, dan selalu keluar dengan cepat.
+        if (args.Contains("--wake-all", StringComparer.OrdinalIgnoreCase))
+        {
+            var recovery = SuspendedProcessStore.RecoverOrphans(
+                SuspendedProcessStore.DefaultPath, msg => Console.WriteLine(msg));
+            Console.WriteLine($"WAKE-ALL resumed={recovery.Resumed} dropped={recovery.Dropped} failed={recovery.Failed}");
+            return recovery.Failed > 0 ? 2 : 0;
+        }
+
+        if (args.Contains("--exit", StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var signal = EventWaitHandle.OpenExisting(AppSignals.ExitRequested);
+                signal.Set();
+                return 0;
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+                // Tidak ada instance RAMnap yang berjalan (atau versi lama tanpa dukungan).
+                return 3;
+            }
+        }
+
         if (args.Contains("--selftest"))
         {
             RunSelfTest();
-            return;
+            return 0;
         }
 
         if (args.Length >= 2 && args[0] == "--grouptest")
         {
             RunGroupTest(args[1]);
-            return;
+            return 0;
         }
 
         using var mutex = new Mutex(initiallyOwned: false, "Local\\RAMnap-SingleInstance");
@@ -44,12 +78,25 @@ internal static class Program
                 }
                 p.Dispose();
             }
-            return;
+            return 0;
+        }
+
+        // Recovery orphan SEBELUM GUI berikutnya mulai bekerja: proses yang
+        // tertinggal beku dari sesi sebelumnya (crash/killed) dibangunkan
+        // sekarang. Pesan ringkasnya diteruskan ke log dashboard.
+        var startupRecovery = SuspendedProcessStore.RecoverOrphans(SuspendedProcessStore.DefaultPath);
+        string? startupNotice = null;
+        if (startupRecovery.Resumed > 0 || startupRecovery.Failed > 0 || startupRecovery.Dropped > 0)
+        {
+            startupNotice = $"Recovery startup: {startupRecovery.Resumed} proses dibangunkan, {startupRecovery.Dropped} catatan dibuang, {startupRecovery.Failed} gagal dibangunkan.";
         }
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(args.Contains("--background", StringComparer.OrdinalIgnoreCase)));
+        Application.Run(new MainForm(
+            args.Contains("--background", StringComparer.OrdinalIgnoreCase),
+            startupNotice));
         mutex.ReleaseMutex();
+        return 0;
     }
 
     private static void RunGroupTest(string key)
@@ -90,7 +137,7 @@ internal static class Program
             }
         }
         try { File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "grouptest-result.txt"), lines); }
-        catch {   }
+        catch (Exception ex) { Log($"Gagal menulis grouptest-result.txt: {ex.Message}"); }
     }
 
     private static void RunSelfTest()
@@ -121,7 +168,8 @@ internal static class Program
             Thread.Sleep(300);
             bool resum = NativeMethods.Resume(pid);
             Log($"Trim={trim} Suspend={susp} Resume={resum}");
-            try { ping.Kill(); } catch {   }
+            try { ping.Kill(); }
+            catch (Exception ex) { Log($"Kill ping gagal (kemungkinan sudah exit): {ex.Message}"); }
             Log(susp && resum ? "SELFTEST OK" : "SELFTEST PARTIAL (cek akses proses)");
         }
         catch (Exception ex)
@@ -130,6 +178,6 @@ internal static class Program
         }
 
         try { File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "selftest-result.txt"), lines); }
-        catch {   }
+        catch (Exception ex) { Log($"Gagal menulis selftest-result.txt: {ex.Message}"); }
     }
 }

@@ -15,11 +15,17 @@ internal sealed class RamEngine
 
     private readonly AppSettings _settings;
     private readonly Dictionary<string, GroupRuntime> _runtime = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SuspendedProcessStore _store;
     private Dictionary<int, int> _parentByPid = [];
 
     public event Action<string>? LogAdded;
 
-    public RamEngine(AppSettings settings) => _settings = settings;
+    public RamEngine(AppSettings settings, SuspendedProcessStore? store = null)
+    {
+        _settings = settings;
+        _store = store ?? SuspendedProcessStore.CreateDefault();
+        _store.Log = msg => Log(msg);
+    }
 
     public GroupRuntime RuntimeFor(string key)
     {
@@ -111,11 +117,25 @@ internal sealed class RamEngine
         {
             if (rt.SuspendedPids.Count == 0) continue;
             if (!TouchesForeground(rt, (int)pid)) continue;
-            foreach (var p in rt.SuspendedPids.ToList()) NativeMethods.Resume((uint)p);
-            rt.SuspendedPids.Clear();
-            rt.IdleSince = null;
-            Log($"{key} disentuh user, dibangunkan.");
-            woke = true;
+            // Resume dulu, baru untrack dari disk: crash di antaranya hanya
+            // berarti resume ulang yang tidak berbahaya saat startup berikut.
+            foreach (var p in rt.SuspendedPids.ToList())
+            {
+                switch (NativeMethods.ResumeDetailed((uint)p))
+                {
+                    case ResumeOutcome.Resumed:
+                    case ResumeOutcome.NotFound:
+                        rt.SuspendedPids.Remove(p);
+                        _store.Untrack(p);
+                        woke = true;
+                        break;
+                    case ResumeOutcome.Failed:
+                        Log($"{key}: gagal membangunkan pid {p}, tetap tercatat beku.");
+                        break;
+                }
+            }
+            if (rt.SuspendedPids.Count == 0) rt.IdleSince = null;
+            if (woke) Log($"{key} disentuh user, dibangunkan.");
         }
         return woke;
     }
@@ -202,11 +222,33 @@ internal sealed class RamEngine
             if (g.ListenerPids.Contains(p.Pid)) continue;
             if (p.HasMainWindow) continue;
             if (!single && p.Pid == g.RootPid && g.RootHasWindow) continue;
+            // Persist SEBELUM membekukan: bila RAMnap crash tepat setelah
+            // NtSuspendProcess, proses tetap tercatat dan akan dibangunkan
+            // oleh recovery pada startup berikutnya. Bila pencatatan gagal,
+            // proses ini tidak dibekukan sama sekali (fail-safe).
+            var record = new SuspendedProcessRecord
+            {
+                Pid = p.Pid,
+                GroupKey = g.Key,
+                DisplayName = g.DisplayName,
+                ProcessName = p.Name,
+                StartTimeUtcTicks = SuspendedProcessStore.CaptureStartTimeUtcTicks(p.Pid),
+                SuspendedAtUtcTicks = DateTime.UtcNow.Ticks
+            };
+            if (!_store.TryTrackBeforeSuspend(record))
+            {
+                Log($"{g.DisplayName}: pid {p.Pid} tidak dibekukan karena daftar beku tidak bisa disimpan.");
+                continue;
+            }
             if (NativeMethods.Suspend((uint)p.Pid))
             {
                 rt.SuspendedPids.Add(p.Pid);
                 NativeMethods.TrimWorkingSet((uint)p.Pid);
                 n++;
+            }
+            else
+            {
+                _store.Untrack(p.Pid);
             }
         }
         if (!single && g.RootHasWindow && !NeverSuspendProcesses.Contains(g.Key))
@@ -226,13 +268,34 @@ internal sealed class RamEngine
         var targets = new HashSet<int>(rt.SuspendedPids);
         foreach (var p in g.Processes) targets.Add(p.Pid);
         int n = 0;
+        int failed = 0;
         foreach (var pid in targets)
         {
-            if (rt.SuspendedPids.Contains(pid) && NativeMethods.Resume((uint)pid)) n++;
-            else if (!rt.SuspendedPids.Contains(pid)) NativeMethods.Resume((uint)pid);
+            if (!rt.SuspendedPids.Contains(pid))
+            {
+                // Perilaku lama: tetap panggil resume untuk semua proses grup.
+                NativeMethods.Resume((uint)pid);
+                continue;
+            }
+            switch (NativeMethods.ResumeDetailed((uint)pid))
+            {
+                case ResumeOutcome.Resumed:
+                    n++;
+                    rt.SuspendedPids.Remove(pid);
+                    _store.Untrack(pid);
+                    break;
+                case ResumeOutcome.NotFound:
+                    rt.SuspendedPids.Remove(pid);
+                    _store.Untrack(pid);
+                    break;
+                case ResumeOutcome.Failed:
+                    failed++;
+                    Log($"{g.DisplayName}: gagal membangunkan pid {pid}, tetap tercatat beku.");
+                    break;
+            }
         }
-        rt.SuspendedPids.Clear();
-        rt.IdleSince = null;
+        if (rt.SuspendedPids.Count == 0) rt.IdleSince = null;
+        if (failed > 0) Log($"{g.DisplayName}: {failed} proses gagal dibangunkan dan tetap tercatat beku.");
         if (n > 0) rt.LastAction = $"Resume {DateTime.Now:HH:mm:ss}";
         return n;
     }
@@ -254,10 +317,24 @@ internal sealed class RamEngine
     public void ResumeAll(Snapshot snap)
     {
         foreach (var g in snap.Groups) ResumeGroup(g);
+        // Grup yang tidak ada di snapshot terakhir (mis. prosesnya sudah exit
+        // dari tampilan) tetap dibangunkan dari catatan runtime + disk.
         foreach (var rt in _runtime.Values)
         {
-            foreach (var pid in rt.SuspendedPids.ToList()) NativeMethods.Resume((uint)pid);
-            rt.SuspendedPids.Clear();
+            foreach (var pid in rt.SuspendedPids.ToList())
+            {
+                switch (NativeMethods.ResumeDetailed((uint)pid))
+                {
+                    case ResumeOutcome.Resumed:
+                    case ResumeOutcome.NotFound:
+                        rt.SuspendedPids.Remove(pid);
+                        _store.Untrack(pid);
+                        break;
+                    case ResumeOutcome.Failed:
+                        Log($"ResumeAll: gagal membangunkan pid {pid}, tetap tercatat beku.");
+                        break;
+                }
+            }
         }
         Log("Semua grup dibangunkan.");
     }

@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace Ramnap.Native;
 
+internal enum ResumeOutcome { Resumed, NotFound, Failed }
+
 internal static partial class NativeMethods
 {
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
@@ -155,11 +157,26 @@ internal static partial class NativeMethods
         finally { CloseHandle(h); }
     }
 
-    public static bool Resume(uint pid)
+    public static bool Resume(uint pid) => ResumeDetailed(pid) == ResumeOutcome.Resumed;
+
+    /// <summary>Resume dengan hasil terperinci: dibedakan antara proses sudah
+    /// mati (NotFound — aman dibuang dari daftar beku) dan gagal sungguhan
+    /// seperti akses ditolak (Failed — catatan harus dipertahankan).</summary>
+    public static ResumeOutcome ResumeDetailed(uint pid)
     {
         IntPtr h = OpenProcess(PROCESS_SUSPEND_RESUME | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
-        if (h == IntPtr.Zero) return false;
-        try { return NtResumeProcess(h) == 0; }
+        if (h == IntPtr.Zero)
+        {
+            // ERROR_INVALID_PARAMETER (87) = pid tidak ada / sudah exit.
+            return Marshal.GetLastWin32Error() == 87 ? ResumeOutcome.NotFound : ResumeOutcome.Failed;
+        }
+        try
+        {
+            int status = NtResumeProcess(h);
+            if (status == 0) return ResumeOutcome.Resumed;
+            // STATUS_INVALID_HANDLE (0xC0000008) / STATUS_PROCESS_IS_TERMINATING (0xC000010A): proses hilang di tengah jalan.
+            return (uint)status is 0xC0000008 or 0xC000010A ? ResumeOutcome.NotFound : ResumeOutcome.Failed;
+        }
         finally { CloseHandle(h); }
     }
 
@@ -181,6 +198,23 @@ internal static partial class NativeMethods
         finally { CloseHandle(h); }
     }
 
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, ref bool pvParam, uint fWinIni);
+
+    /// <summary>SPI_GETCLIENTAREAANIMATION (0x1042): apakah animasi area klien aktif.
+    /// Dipakai HeroPanel untuk menghormati preferensi reduced-motion sistem.</summary>
+    public static bool ClientAreaAnimationEnabled()
+    {
+        bool enabled = true;
+        try { SystemParametersInfo(0x1042, 0, ref enabled, 0); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[NativeMethods] SystemParametersInfo gagal, asumsikan animasi aktif: {ex.Message}");
+        }
+        return enabled;
+    }
+
     public static uint GetForegroundPid()
     {
         IntPtr hwnd = GetForegroundWindow();
@@ -192,7 +226,13 @@ internal static partial class NativeMethods
     public static HashSet<int> GetListenerPids()
     {
         var result = new HashSet<int>();
-        try { CollectTcpListeners(result); } catch {   }
+        try { CollectTcpListeners(result); }
+        catch (Exception ex)
+        {
+            // Daftar listener dipakai sebagai pengaman (jangan bekukan dev server).
+            // Bila gagal, kembalikan kosong + catat supaya kegagalan terlihat di debug output.
+            System.Diagnostics.Debug.WriteLine($"[NativeMethods] GetListenerPids gagal: {ex.Message}");
+        }
         return result;
     }
 

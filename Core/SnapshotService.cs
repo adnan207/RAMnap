@@ -53,7 +53,13 @@ internal sealed class SnapshotService
                 string name = p.ProcessName.ToLowerInvariant().Replace(" ", "");
                 long ws = p.WorkingSet64;
                 long priv = 0;
-                try { priv = p.PrivateMemorySize64; } catch {   }
+                try { priv = p.PrivateMemorySize64; }
+                catch (Exception ex)
+                {
+                    // Proses lain (mis. milik user/admin lain) sering menolak akses;
+                    // nilai 0 dipakai dan kegagalan dicatat di debug output.
+                    System.Diagnostics.Debug.WriteLine($"[Snapshot] PrivateMemorySize64 pid {pid} gagal: {ex.Message}");
+                }
                 bool hasWindow = false;
                 bool windowMinimized = false;
                 try
@@ -61,9 +67,16 @@ internal sealed class SnapshotService
                     hasWindow = p.MainWindowHandle != IntPtr.Zero;
                     windowMinimized = hasWindow && NativeMethods.IsWindowMinimized(p.MainWindowHandle);
                 }
-                catch {   }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Snapshot] MainWindowHandle pid {pid} gagal: {ex.Message}");
+                }
                 string exePath = "";
-                try { exePath = p.MainModule?.FileName ?? ""; } catch {   }
+                try { exePath = p.MainModule?.FileName ?? ""; }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Snapshot] MainModule pid {pid} gagal: {ex.Message}");
+                }
 
                 TimeSpan cpu = p.TotalProcessorTime;
                 ulong io = NativeMethods.GetIoBytes((uint)pid);
@@ -92,7 +105,11 @@ internal sealed class SnapshotService
                 procs.Add(info);
                 byPid[pid] = info;
             }
-            catch {   }
+            catch (Exception ex)
+            {
+                // Proses yang exit di tengah enumerasi (race lazim) dilewati snapshot ini.
+                System.Diagnostics.Debug.WriteLine($"[Snapshot] proses dilewati: {ex.Message}");
+            }
             finally { p.Dispose(); }
         }
 
