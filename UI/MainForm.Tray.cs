@@ -56,6 +56,7 @@ internal sealed partial class MainForm
         Activate();
         _list.Invalidate(true);
         Safe(Tick);
+        Safe(PromptPendingUpdateIfNeeded);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

@@ -68,6 +68,38 @@ Atau pasang sebagai program yang mulai bersama Windows:
 .\uninstall.ps1
 ```
 
+## Pembaruan otomatis
+
+RAMnap yang sudah terpasang memeriksa rilis baru sendiri lewat
+`latest.json` di release GitHub terbaru (maksimal sekali per 24 jam, bisa
+dimatikan di tab **Pengaturan**). Saat versi baru tersedia:
+
+- Start normal: dialog pembaruan muncul sendiri, berisi daftar perubahan
+  versi baru, ukuran installer, dan tanggal rilis.
+- Start senyap saat login Windows (`--background`): cukup notifikasi balloon
+  tray; dialog muncul begitu dashboard dibuka. Item menu tray **Pembaruan …
+  tersedia** selalu ada selama pembaruan belum dipasang.
+- **Unduh & Pasang**: installer diunduh ke `%LOCALAPPDATA%\RAMnap\updates\`
+  dengan progres, SHA256-nya dicocokkan dengan yang tertulis di `latest.json`,
+  lalu installer dijalankan. RAMnap menutup diri lewat jalur keluar graceful
+  (semua proses deep-sleep dibangunkan dulu), jadi tidak ada yang tertinggal
+  beku.
+- **Nanti**: ditawarkan lagi 7 hari kemudian.
+- **X Abaikan versi ini**: versi itu tidak ditawarkan lagi sampai versi
+  berikutnya rilis. Rilis yang ditandai `mandatory` di `latest.json` tidak bisa
+  diabaikan (tombol X mati).
+
+Tombol **Periksa pembaruan** di tab Pengaturan (atau menu tray) memeriksa
+sekarang juga. Versi yang sedang terpasang tampil di baris yang sama.
+
+Untuk menguji alurnya tanpa rilis sungguhan, arahkan `RAMNAP_UPDATE_FEED` ke
+URL `latest.json` lain, misalnya dari server lokal:
+
+```powershell
+$env:RAMNAP_UPDATE_FEED = "http://127.0.0.1:8765/latest.json"
+.\dist\RAMnap.exe
+```
+
 ## Pengaturan
 
 Tersimpan di `%LOCALAPPDATA%\RAMnap\settings.json`:
@@ -78,6 +110,8 @@ Tersimpan di `%LOCALAPPDATA%\RAMnap\settings.json`:
 - batas RAM untuk trim darurat dalam persen (default 90)
 - daftar grup yang dikunci
 - daftar grup yang tidak pernah di-auto-suspend
+- cek pembaruan otomatis aktif atau mati, waktu cek terakhir, versi yang
+  diabaikan, dan batas tunda "Nanti"
 
 Proses yang sedang di-deep-sleep dicatat di `suspended.json` di folder yang sama, ditulis **sebelum** proses dibekukan. Bila RAMnap crash atau ditutup paksa, startup berikutnya membaca daftar itu dan langsung membangunkan semuanya (pid diverifikasi dari nama + waktu mulai proses agar tidak salah membangunkan proses lain yang memakai ulang pid), lalu membersihkan daftarnya.
 
@@ -120,6 +154,9 @@ dotnet build -c Release
 | `UI/MainForm.cs` | Dashboard WinForms: layout, navigasi tab, tick, aksi global, pengaturan, log |
 | `UI/MainForm.List.cs` | Tabel grup: refresh daftar, ikon per app, status ("Deep-sleep", "Diam", …), owner-draw |
 | `UI/MainForm.Tray.cs` | Tray icon + menu, sinyal keluar graceful, closing (resume-all lalu keluar) |
+| `UI/MainForm.Update.cs` | Cek pembaruan latar belakang, balloon tray, dialog pembaruan, kebijakan Nanti/X |
+| `UI/UpdateDialog.cs` | Dialog pembaruan: daftar perubahan, unduh dengan progres, SHA256, jalankan installer |
+| `Core/UpdateService.cs` | Ambil `latest.json`, bandingkan versi, unduh installer, verifikasi SHA256 |
 | `UI/Controls/` | Kontrol kustom: `HeroPanel`, `RamButton`, `NavTabButton`, `DarkCheckBox`, `DarkNumericUpDown`, `ListEmptyPainter` |
 | `UI/Theme.cs` | Palet warna dan helper bentuk (rounded rect) bersama |
 | `Core/Models.cs` | Model snapshot, grup proses, dan pengaturan |
@@ -132,6 +169,8 @@ dotnet build -c Release
 | `Assets/` | Ikon aplikasi dan gambar brand |
 | `installer/RAMnap.iss`, `build-installer.ps1` | Installer Inno Setup per-user + startup saat login |
 | `install.ps1`, `uninstall.ps1` | Pasang dan lepas autostart saat login Windows tanpa installer |
+| `docs/changelog.md` | Sumber daftar perubahan yang tampil di dialog pembaruan, per versi |
+| `.github/workflows/release.yml` | Build installer + `latest.json` dan publikasi rilis GitHub |
 
 ## Lisensi
 

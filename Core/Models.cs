@@ -58,6 +58,13 @@ internal sealed class AppSettings
     public int SampleSeconds { get; set; } = 2;
     public List<string> LockedGroups { get; set; } = [];
     public List<string> NeverSuspendGroups { get; set; } = ["spotify", "brave", "chrome", "msedge"];
+
+    // Pembaruan. Waktu disimpan sebagai Unix detik (UTC) agar tidak ada ambiguitas
+    // zona waktu saat settings.json dibaca ulang di mesin lain.
+    public bool AutoCheckUpdates { get; set; } = true;
+    public long? LastUpdateCheckUnix { get; set; }
+    public string? DismissedVersion { get; set; }
+    public long? UpdateSnoozeUntilUnix { get; set; }
 }
 
 internal sealed class GroupRuntime

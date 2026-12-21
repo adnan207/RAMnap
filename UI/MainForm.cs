@@ -233,6 +233,7 @@ internal sealed partial class MainForm : Form
         row.Controls.Add(_numThreshold);
         row.Controls.Add(Mk("%"));
         settings.Controls.Add(row);
+        settings.Controls.Add(BuildUpdateRow());
         settings.Controls.Add(cap);
 
         var logPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 6, 16, 8), BackColor = Bg };
@@ -254,7 +255,7 @@ internal sealed partial class MainForm : Form
         _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
         _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 124));
-        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
         _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
         _list.Dock = DockStyle.Fill;
         _root.BackColor = Bg;
@@ -286,6 +287,7 @@ internal sealed partial class MainForm : Form
         SetView("Dashboard");
 
         SetupTray();
+        InitUpdates();
 
         _fgProc = (_, _, _, _, _, _, _) => OnForegroundTouched();
         _fgHook = NativeMethods.SetForegroundHook(_fgProc);
@@ -322,6 +324,7 @@ internal sealed partial class MainForm : Form
             if (_settingsLoadError != null) AddLog(_settingsLoadError);
             Safe(Tick);
             if (_startHidden) Hide();
+            MaybeAutoCheckUpdates();
         };
     }
 
@@ -339,7 +342,7 @@ internal sealed partial class MainForm : Form
             case "Pengaturan":
                 RowAbs(2, 0); RowAbs(3, 124); RowPct(4); RowAbs(5, 0); break;
             default:
-                RowPct(2); RowAbs(3, 124); RowAbs(4, 72); RowAbs(5, 78); break;
+                RowPct(2); RowAbs(3, 124); RowAbs(4, 104); RowAbs(5, 78); break;
         }
         foreach (var (key, b) in _tabs)
         {
