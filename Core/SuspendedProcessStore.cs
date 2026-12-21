@@ -25,7 +25,6 @@ internal sealed class RecoveryResult
     public int Resumed { get; set; }
     public int Dropped { get; set; }
     public int Failed { get; set; }
-    public List<string> Messages { get; } = [];
 }
 
 /// <summary>
@@ -45,7 +44,7 @@ internal sealed class SuspendedProcessStore
     public SuspendedProcessStore(string filePath)
     {
         FilePath = filePath;
-        LoadFromDisk(logFailure: false);
+        LoadLocked(logFailure: false);
     }
 
     public static string DefaultPath => Path.Combine(
@@ -106,11 +105,6 @@ internal sealed class SuspendedProcessStore
         }
     }
 
-    private void LoadFromDisk(bool logFailure)
-    {
-        lock (_gate) LoadLocked(logFailure);
-    }
-
     private void LoadLocked(bool logFailure)
     {
         _records.Clear();
@@ -150,7 +144,7 @@ internal sealed class SuspendedProcessStore
     public static RecoveryResult RecoverOrphans(string filePath, Action<string>? log = null)
     {
         var result = new RecoveryResult();
-        void Say(string m) { result.Messages.Add(m); log?.Invoke(m); }
+        void Say(string m) { log?.Invoke(m); }
 
         var store = new SuspendedProcessStore(filePath) { Log = log };
         if (store.LoadFailed)

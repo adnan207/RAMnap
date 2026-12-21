@@ -7,8 +7,6 @@ internal static class Theme
 {
     public static readonly Color Bg = Color.FromArgb(30, 30, 30);
     public static readonly Color PanelColor = Color.FromArgb(42, 42, 42);
-    public static readonly Color HeroBg = Color.FromArgb(34, 52, 54);
-    public static readonly Color CardBg = Color.FromArgb(48, 52, 54);
     public static readonly Color Ink = Color.FromArgb(238, 238, 238);
     public static readonly Color Muted = Color.FromArgb(178, 178, 178);
     public static readonly Color Accent = Color.FromArgb(232, 184, 75);

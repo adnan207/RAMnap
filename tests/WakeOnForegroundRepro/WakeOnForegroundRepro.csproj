@@ -8,9 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="..\..\Core\Models.cs" Link="Models.cs" />
-    <Compile Include="..\..\Core\RamEngine.cs" Link="RamEngine.cs" />
-    <Compile Include="..\..\Native\NativeMethods.cs" Link="NativeMethods.cs" />
-    <Compile Include="..\..\Core\SuspendedProcessStore.cs" Link="SuspendedProcessStore.cs" />
+    <Compile Include="..\..\Core\*.cs" LinkBase="Core" />
+    <Compile Include="..\..\Native\*.cs" LinkBase="Native" />
   </ItemGroup>
 </Project>

@@ -12,7 +12,9 @@ var child = StartPing();
 try
 {
     var settings = new AppSettings { AutoDeepSleep = true, UrgentTrim = false, IdleSeconds = 60 };
-    var engine = new RamEngine(settings);
+    // Store temp: jangan sampai test mencemari suspended.json asli user.
+    var storePath = Path.Combine(Path.GetTempPath(), "ramnap-lifecycle-test.json");
+    var engine = new RamEngine(settings, new SuspendedProcessStore(storePath));
     engine.LogAdded += l => Console.WriteLine("LOG " + l);
 
     var t0 = new DateTime(2026, 1, 1, 12, 0, 0);
@@ -86,4 +88,5 @@ finally
     NativeMethods.Resume((uint)child.Id);
     try { root.Kill(); } catch (Exception ex) { Console.WriteLine($"Kill root gagal: {ex.Message}"); }
     try { child.Kill(); } catch (Exception ex) { Console.WriteLine($"Kill child gagal: {ex.Message}"); }
+    try { File.Delete(Path.Combine(Path.GetTempPath(), "ramnap-lifecycle-test.json")); } catch (Exception ex) { Console.WriteLine($"Hapus store test gagal: {ex.Message}"); }
 }

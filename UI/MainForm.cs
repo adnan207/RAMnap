@@ -377,8 +377,6 @@ internal sealed partial class MainForm : Form
         return _snapshot.Groups.FirstOrDefault(x => x.Key.Equals(_selectedKey, StringComparison.OrdinalIgnoreCase));
     }
 
-    private List<GroupInfo> _runtimeGroups() => _snapshot?.Groups ?? [];
-
     private void Tick()
     {
         _snapshot = _service.Capture();

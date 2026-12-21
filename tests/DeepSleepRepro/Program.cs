@@ -9,7 +9,9 @@ var ping = Process.Start(new ProcessStartInfo("ping.exe", "-n 300 127.0.0.1")
 try
 {
     var settings = new AppSettings { AutoDeepSleep = true, UrgentTrim = false, IdleSeconds = 30 };
-    var engine = new RamEngine(settings);
+    // Store temp: jangan sampai test mencemari suspended.json asli user.
+    var storePath = Path.Combine(Path.GetTempPath(), "ramnap-deepsleep-test.json");
+    var engine = new RamEngine(settings, new SuspendedProcessStore(storePath));
     engine.LogAdded += l => Console.WriteLine("LOG " + l);
 
     var t0 = new DateTime(2026, 1, 1, 12, 0, 0);
@@ -56,4 +58,5 @@ finally
 {
     NativeMethods.Resume((uint)ping.Id);
     try { ping.Kill(); } catch (Exception ex) { Console.WriteLine($"Kill ping gagal: {ex.Message}"); }
+    try { File.Delete(Path.Combine(Path.GetTempPath(), "ramnap-deepsleep-test.json")); } catch (Exception ex) { Console.WriteLine($"Hapus store test gagal: {ex.Message}"); }
 }
