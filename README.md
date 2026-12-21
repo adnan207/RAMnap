@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/adnan207/RAMnap/actions/workflows/ci.yml"><img src="https://github.com/adnan207/RAMnap/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
+<p align="center">
   <img src="docs/dashboard.png" alt="Dashboard RAMnap" width="860">
 </p>
 
@@ -120,4 +125,4 @@ dotnet build -c Release
 
 ## Lisensi
 
-Belum ada file lisensi. Semua hak cipta dilindungi pemilik repo.
+RAMnap dilisensikan di bawah [MIT License](LICENSE). Copyright © 2026 Adnan Syarif D.

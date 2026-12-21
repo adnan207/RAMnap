@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.project }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - RAMnap.csproj
+          - tests/DeepSleepRepro/DeepSleepRepro.csproj
+          - tests/SleepWakeLifecycleRepro/SleepWakeLifecycleRepro.csproj
+          - tests/WakeOnForegroundRepro/WakeOnForegroundRepro.csproj
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build
+        shell: pwsh
+        run: dotnet build "${{ matrix.project }}" -c Release
+
+  publish:
+    name: Verify single-file publish
+    needs: build
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish win-x64 single-file
+        shell: pwsh
+        run: ./publish.ps1
+
+      - name: Check output
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath "dist\RAMnap.exe")) {
+            throw "dist\RAMnap.exe tidak terbuat. Publish gagal."
+          }
+          Get-Item -LiteralPath "dist\RAMnap.exe" | Format-List Name, Length

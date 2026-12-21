@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build installer and publish GitHub Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: ./build-installer.ps1
+
+      - name: Collect release assets
+        shell: pwsh
+        run: |
+          $version = "1.0.0"
+          $csproj = [xml](Get-Content -LiteralPath "RAMnap.csproj")
+          if ($csproj.Project.PropertyGroup.Version) { $version = $csproj.Project.PropertyGroup.Version }
+
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+          Copy-Item -LiteralPath "dist-installer\RAMnap-Setup.exe" -Destination "release-assets\RAMnap-Setup.exe"
+          Copy-Item -LiteralPath "dist\RAMnap.exe" -Destination "release-assets\RAMnap.exe"
+
+          $setupHash = (Get-FileHash -LiteralPath "release-assets\RAMnap-Setup.exe" -Algorithm SHA256).Hash
+          $exeHash = (Get-FileHash -LiteralPath "release-assets\RAMnap.exe" -Algorithm SHA256).Hash
+          $setupSize = [math]::Round((Get-Item -LiteralPath "release-assets\RAMnap-Setup.exe").Length / 1MB, 1)
+          $exeSize = [math]::Round((Get-Item -LiteralPath "release-assets\RAMnap.exe").Length / 1MB, 1)
+
+          @"
+          ## RAMnap $version
+
+          - `RAMnap-Setup.exe` ($setupSize MB) — installer per-user (Windows 10/11 x64, tanpa perlu .NET Runtime)
+            - SHA256: `$setupHash`
+          - `RAMnap.exe` ($exeSize MB) — binary portable single-file
+            - SHA256: `$exeHash`
+
+          Setup belum ditandatangani digital, jadi Windows SmartScreen mungkin menampilkan peringatan saat pertama dijalankan. Pilih **More info** lalu **Run anyway** bila yakin mengunduh dari repo ini.
+          "@ | Set-Content -LiteralPath "release-notes.md" -Encoding utf8
+
+          Get-ChildItem -LiteralPath "release-assets" | Format-Table Name, Length
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: RAMnap ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: |
+            release-assets/RAMnap-Setup.exe
+            release-assets/RAMnap.exe
+          fail_on_unmatched_files: true
