@@ -10,6 +10,8 @@ internal sealed class ProcInfo
     public bool HasMainWindow { get; init; }
     public bool WindowMinimized { get; set; }
     public string ExePath { get; init; } = "";
+    public int ThreadCount { get; init; }
+    public int HandleCount { get; init; }
     public double CpuPercent { get; set; }
     public double IoBytesPerSec { get; set; }
 }
@@ -33,6 +35,8 @@ internal sealed class GroupInfo
 
     public bool HasVisibleWindow => Processes.Any(p => p.HasMainWindow && !p.WindowMinimized);
 
+    public int ThreadCountTotal => Processes.Sum(p => p.ThreadCount);
+    public int HandleCountTotal => Processes.Sum(p => p.HandleCount);
     public int Count => Processes.Count;
     public double WorkingSetMb => WorkingSetBytes / 1024.0 / 1024.0;
     public double PrivateMb => PrivateBytes / 1024.0 / 1024.0;
@@ -58,6 +62,13 @@ internal sealed class AppSettings
     public int SampleSeconds { get; set; } = 2;
     public List<string> LockedGroups { get; set; } = [];
     public List<string> NeverSuspendGroups { get; set; } = ["spotify", "brave", "chrome", "msedge"];
+
+    // Tampilan (prototype): tema hanya dark/light, aksen, bahasa, reduce motion.
+    public string ThemeName { get; set; } = "dark";
+    public string AccentName { get; set; } = "amber";
+    public string Language { get; set; } = "id";
+    public bool ReduceMotion { get; set; }
+    public bool ProtectAudio { get; set; } = true;
 
     // Pembaruan. Waktu disimpan sebagai Unix detik (UTC) agar tidak ada ambiguitas
     // zona waktu saat settings.json dibaca ulang di mesin lain.

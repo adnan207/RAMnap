@@ -4,6 +4,13 @@ Setiap rilis wajib punya satu bagian `## <versi>` di sini. Workflow rilis
 membaca bagian yang cocok dengan `<Version>` di `RAMnap.csproj` dan memakainya
 sebagai daftar perubahan yang tampil di dialog pembaruan dalam aplikasi.
 
+## 1.2.0 — 2026-12-25
+
+- Dashboard baru dengan tema Senja Malam dan Siang Kertas, empat warna aksen, serta bahasa Indonesia dan English.
+- Tambah peta modul RAM, waveform tekanan memori, inspector proses, dan kontrol stepper datar.
+- Perbaiki exception saat kembali ke Dashboard setelah membuka Riwayat.
+- Rapikan log aktivitas agar teks membungkus dan tetap terbaca.
+
 ## 1.1.0 — 2026-12-21
 
 - Pembaruan dalam aplikasi: RAMnap memeriksa rilis baru sendiri, tanpa perlu unduh manual dari GitHub.

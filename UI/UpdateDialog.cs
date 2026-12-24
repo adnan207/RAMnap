@@ -90,14 +90,14 @@ internal sealed class UpdateDialog : Form
         _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         _lblStatus.AutoEllipsis = true;
 
-        var progressHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0) };
+        var progressHost = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Margin = new Padding(0) };
         progressHost.Controls.Add(_lblStatus);
         progressHost.Controls.Add(_bar);
 
         var buttons = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft,
-            BackColor = Color.Transparent, WrapContents = false, Margin = new Padding(0)
+            BackColor = Surface, WrapContents = false, Margin = new Padding(0)
         };
         SetupButton(_btnInstall, "\u2193 Unduh & Pasang", primary: true, (_, _) => OnInstallClicked());
         SetupButton(_btnLater, "Nanti", primary: false, (_, _) => Finish(UpdateChoice.Later, DialogResult.Cancel));

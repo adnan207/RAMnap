@@ -7,39 +7,45 @@ using static Ramnap.UI.Theme;
 
 internal sealed partial class MainForm
 {
-    private (string Status, string Note, bool IsSleeping) Describe(GroupInfo g)
+    private string L(string id, string en) => _lang == "en" ? en : id;
+
+    private (string Kind, string Status, string Note, bool IsSleeping) Describe(GroupInfo g)
     {
         var rt = _engine.RuntimeFor(g.Key);
         bool idle = g.CpuPercent < 2.0 && g.IoBytesPerSec < 100_000;
+        string activeTxt = g.IsForeground ? T("st_active") : T("lbl_active");
 
         if (rt.SuspendedPids.Count > 0)
-            return ("\u263E Deep-sleep", "Dibekukan, otomatis bangun saat dibuka", true);
+            return ("sleep", T("st_sleep"), L("Dibekukan, otomatis bangun saat dibuka", "Frozen, wakes automatically when opened"), true);
         if (g.IsForeground)
-            return ("\u25C9 Sedang dipakai", "Di depan, tidak disentuh", false);
+            return ("active", activeTxt, L("Di depan, tidak disentuh", "In foreground, untouched"), false);
         if (g.HasVisibleWindow && !_engine.IsLocked(g.Key) && !RamEngine.IsServerGroup(g))
-            return ("\u25CB Terbuka", "Terlihat, ditidurkan setelah di-minimize", false);
+            return ("open", T("st_open"), L("Terlihat, ditidurkan setelah di-minimize", "Visible, sleeps after minimize"), false);
         if (_engine.IsLocked(g.Key))
-            return (idle ? "\u25CB Diam (terkunci)" : "\u25CF Aktif (terkunci)", "Dikunci olehmu", false);
+            return (idle ? "idle" : "active", idle ? T("st_idle") + L(" (terkunci)", " (locked)") : activeTxt + L(" (terkunci)", " (locked)"),
+                L("Dikunci olehmu", "Locked by you"), false);
         if (g.Key is "snippingtool" or "screenclippinghost")
-            return (idle ? "\u25CB Diam" : "\u25CF Aktif", "Utility screenshot Windows, selalu siap", false);
+            return (idle ? "idle" : "active", idle ? T("st_idle") : activeTxt, L("Utility screenshot Windows, selalu siap", "Windows screenshot utility, always ready"), false);
         if (g.Key is "spotify")
-            return (idle ? "\u25CB Diam" : "\u25CF Aktif", "Dilindungi, musik aman", false);
+            return (idle ? "idle" : "active", idle ? T("st_idle") : activeTxt, L("Dilindungi, musik aman", "Protected, music keeps playing"), false);
         if (g.Key is "brave" or "chrome" or "msedge")
-            return (idle ? "\u25CB Diam" : "\u25CF Aktif", "Dilindungi, network hidup", false);
+            return (idle ? "idle" : "active", idle ? T("st_idle") : activeTxt, L("Dilindungi, network hidup", "Protected, network stays live"), false);
         if (RamEngine.IsServerGroup(g))
-            return (idle ? "\u25CB Diam" : "\u25CF Aktif", "Server aktif, tidak dibekukan", false);
+            return (idle ? "idle" : "active", idle ? T("st_idle") : activeTxt, L("Server aktif, tidak dibekukan", "Active server, never frozen"), false);
         if (!idle)
-            return ("\u25CF Aktif", $"CPU {g.CpuPercent:F1}%, I/O {FormatIo(g.IoBytesPerSec)}", false);
+            return ("active", activeTxt, $"CPU {F1(g.CpuPercent)}%, I/O {FormatIo(g.IoBytesPerSec)}", false);
         if (_settings.AutoDeepSleep && rt.IdleSince is { } since)
         {
             int remain = Math.Max(0, _settings.IdleSeconds - (int)(DateTime.Now - since).TotalSeconds);
-            return ("\u25CB Diam", remain > 0 ? $"Otomatis deep-sleep dalam {remain} dtk" : "Deep-sleep sebentar lagi\u2026", false);
+            return ("idle", T("st_idle"), remain > 0
+                ? L($"Otomatis deep-sleep dalam {remain} dtk", $"Auto deep-sleep in {remain}s")
+                : L("Deep-sleep sebentar lagi\u2026", "Deep-sleeping imminently\u2026"), false);
         }
-        return ("\u25CB Diam", "Tidak ada aktivitas", false);
+        return ("idle", T("st_idle"), L("Tidak ada aktivitas", "No activity"), false);
     }
 
     private static string FormatIo(double bytesPerSec) =>
-        bytesPerSec >= 1024 * 1024 ? $"{bytesPerSec / 1024 / 1024:F1} MB/dtk" : $"{bytesPerSec / 1024:F0} KB/dtk";
+        bytesPerSec >= 1024 * 1024 ? $"{F1(bytesPerSec / 1024 / 1024)} MB/s" : $"{F0(bytesPerSec / 1024)} KB/s";
 
     private int IconIndexFor(GroupInfo g)
     {
@@ -54,15 +60,19 @@ internal sealed partial class MainForm
                 if (icon != null)
                 {
                     using var bmp = icon.ToBitmap();
-                    using var thumb = bmp.GetThumbnailImage(20, 20, null, IntPtr.Zero);
-                    _icons.Images.Add(new Bitmap(thumb));
+                    var canvas = new Bitmap(38, 48);
+                    using (var gr = Graphics.FromImage(canvas))
+                    {
+                        gr.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        gr.DrawImage(bmp, 0, 5, 38, 38);
+                    }
+                    _icons.Images.Add(canvas);
                     idx = _icons.Images.Count - 1;
                 }
             }
         }
         catch (Exception ex)
         {
-            // Ikon gagal diekstrak (file hilang/akses ditolak): tampilkan ikon kosong untuk grup ini.
             System.Diagnostics.Debug.WriteLine($"[MainForm] IconIndexFor({g.Key}) gagal untuk '{path}': {ex.Message}");
         }
         _iconByKey[g.Key] = idx;
@@ -86,96 +96,232 @@ internal sealed partial class MainForm
 
     private void List_DrawColumnHeader(object? sender, DrawListViewColumnHeaderEventArgs e)
     {
-        using var bg = new SolidBrush(Color.FromArgb(43, 43, 43));
+        using var bg = new SolidBrush(Canvas);
         e.Graphics.FillRectangle(bg, e.Bounds);
-        using var f = new Font(_list.Font, FontStyle.Bold);
-        int pad = e.ColumnIndex == 0 ? 36 : 10;
-        var rect = new Rectangle(e.Bounds.X + pad, e.Bounds.Y, e.Bounds.Width - pad, e.Bounds.Height);
-        TextRenderer.DrawText(e.Graphics, e.Header?.Text ?? "", f, rect, Color.FromArgb(210, 210, 210),
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        using var pen = new Pen(Color.FromArgb(26, 26, 26));
+        var f = Ui(8.25f, FontStyle.Bold);
+        bool right = e.ColumnIndex is 1 or 2;
+        int padL = e.ColumnIndex == 0 ? 20 : 10;
+        int padR = e.ColumnIndex == 4 ? 16 : 10;
+        var rect = new Rectangle(e.Bounds.X + padL, e.Bounds.Y, Math.Max(0, e.Bounds.Width - padL - padR), e.Bounds.Height);
+        var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix
+            | (right ? TextFormatFlags.Right : TextFormatFlags.Left);
+        TextRenderer.DrawText(e.Graphics, e.Header?.Text ?? "", f, rect, Ink3, flags);
+        using var pen = new Pen(Divider);
         e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+    }
+
+    private int _hoverRowIndex = -1;
+
+    private void List_MouseMove(object? sender, MouseEventArgs e)
+    {
+        var hit = _list.HitTest(e.Location);
+        int idx = hit.Item?.Index ?? -1;
+        if (idx != _hoverRowIndex)
+        {
+            _hoverRowIndex = idx;
+            _list.Invalidate();
+        }
     }
 
     private void List_DrawItem(object? sender, DrawListViewItemEventArgs e)
     {
         if (e.Item == null) return;
         var item = e.Item;
-        var g = _snapshot != null && item.Index < _snapshot.Groups.Count ? _snapshot.Groups[item.Index] : null;
-        using var bg = new SolidBrush(item.Selected ? Color.FromArgb(51, 46, 31) : Color.FromArgb(36, 36, 36));
-        e.Graphics.FillRectangle(bg, e.Bounds);
+        var gr = e.Graphics;
+        gr.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (var bg = new SolidBrush(Canvas)) gr.FillRectangle(bg, e.Bounds);
 
-        if (item.ImageIndex >= 0 && item.ImageIndex < _icons.Images.Count)
-        {
-            var img = _icons.Images[item.ImageIndex];
-            if (img != null)
-                e.Graphics.DrawImage(img, e.Bounds.X + 8, e.Bounds.Y + (e.Bounds.Height - 20) / 2, 20, 20);
-        }
-
-        int totalWidth = 0;
-        foreach (ColumnHeader col in _list.Columns) totalWidth += col.Width;
-        if (totalWidth > 0)
-        {
-            double scale = e.Bounds.Width / (double)totalWidth;
-            int x = e.Bounds.X;
-            for (int i = 0; i < item.SubItems.Count && i < _list.Columns.Count; i++)
-            {
-                int w = (int)Math.Round(_list.Columns[i].Width * scale);
-                if (i == item.SubItems.Count - 1) w = e.Bounds.Right - x;
-                if (w > 0)
-                    DrawCell(e.Graphics, new Rectangle(x, e.Bounds.Y, w, e.Bounds.Height), item.SubItems[i].Text, i, g);
-                x += w;
-            }
-        }
-
+        bool hovered = item.Index == _hoverRowIndex && !item.Selected;
         if (item.Selected)
         {
-            using var pen = new Pen(Accent, 1.5f);
-            var r = new Rectangle(e.Bounds.X + 1, e.Bounds.Y + 1, e.Bounds.Width - 2, e.Bounds.Height - 2);
-            e.Graphics.DrawRectangle(pen, r);
+            var card = new RectangleF(e.Bounds.X + 8, e.Bounds.Y + 3, Math.Max(20, e.Bounds.Width - 16), Math.Max(12, e.Bounds.Height - 6));
+            using (var cp = RoundedRectPath(card, 9f))
+            {
+                using var b = new SolidBrush(Elevated); gr.FillPath(b, cp);
+                using var p = new Pen(WithAlpha(Border, 180), 1f); gr.DrawPath(p, cp);
+            }
+            var bar = new RectangleF(e.Bounds.X + 10, e.Bounds.Y + 11, 3.5f, Math.Max(8, e.Bounds.Height - 22));
+            using (var bp = RoundedRectPath(bar, 2f))
+            {
+                using var b = new SolidBrush(Accent); gr.FillPath(b, bp);
+            }
         }
-        using var sep = new Pen(Color.FromArgb(46, 46, 46));
-        e.Graphics.DrawLine(sep, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+        else if (hovered)
+        {
+            var card = new RectangleF(e.Bounds.X + 8, e.Bounds.Y + 3, Math.Max(20, e.Bounds.Width - 16), Math.Max(12, e.Bounds.Height - 6));
+            using var cp = RoundedRectPath(card, 9f);
+            using var b = new SolidBrush(WithAlpha(Hover, 115)); gr.FillPath(b, cp);
+        }
+
+        if (!item.Selected && !hovered)
+        {
+            using var sep = new Pen(WithAlpha(Divider, 180));
+            gr.DrawLine(sep, e.Bounds.Left + 14, e.Bounds.Bottom - 1, e.Bounds.Right - 14, e.Bounds.Bottom - 1);
+        }
     }
 
     private void List_DrawSubItem(object? sender, DrawListViewSubItemEventArgs e)
     {
         if (e.Item == null || e.SubItem == null) return;
-        var g = _snapshot != null && e.Item.Index < _snapshot.Groups.Count ? _snapshot.Groups[e.Item.Index] : null;
-        DrawCell(e.Graphics, e.Bounds, e.SubItem.Text, e.ColumnIndex, g);
+        var g = e.Item.Tag is string key ? _snapshot?.Groups.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) : null;
+        DrawCell(e.Graphics, e.Bounds, e.SubItem.Text, e.ColumnIndex, g, e.Item);
     }
 
-    private void DrawCell(Graphics graphics, Rectangle bounds, string text, int columnIndex, GroupInfo? g)
+    private void DrawCell(Graphics graphics, Rectangle bounds, string text, int columnIndex, GroupInfo? g, ListViewItem? item = null)
     {
-        if (columnIndex == 3)
+        switch (columnIndex)
         {
-            Color fill, border, fore;
-            if (text.Contains("Deep-sleep")) { fill = Color.FromArgb(38, 64, 84); border = Color.FromArgb(62, 106, 138); fore = Color.FromArgb(156, 200, 232); }
-            else if (text.Contains("Aktif") || text.Contains("Sedang")) { fill = Color.FromArgb(30, 56, 38); border = Color.FromArgb(62, 106, 69); fore = Color.FromArgb(143, 212, 148); }
-            else if (text.Contains("Terbuka")) { fill = Color.FromArgb(52, 52, 52); border = Color.FromArgb(110, 110, 110); fore = Ink; }
-            else { fill = Color.FromArgb(66, 52, 20); border = Color.FromArgb(122, 97, 37); fore = Accent; }
-
-            var f = _boldFont;
-            var measured = TextRenderer.MeasureText(text, f);
-            int w = Math.Min(measured.Width + 24, Math.Max(60, bounds.Width - 12));
-            int h = 20;
-            int x = bounds.X + 8;
-            int y = bounds.Y + (bounds.Height - h) / 2;
-            using var path = RoundedRectPath(new Rectangle(x, y, w, h), 9);
-            using (var brush = new SolidBrush(fill)) graphics.FillPath(brush, path);
-            using (var pen = new Pen(border)) graphics.DrawPath(pen, path);
-            TextRenderer.DrawText(graphics, text, f, new Rectangle(x, y, w, h), fore,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            return;
+            case 0:
+            {
+                graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                bool isSelected = item?.Selected == true;
+                var iconBox = new RectangleF(bounds.X + 22, bounds.Y + (bounds.Height - 28) / 2f, 28, 28);
+                using (var p = RoundedRectPath(iconBox, 8f))
+                {
+                    using var b = new SolidBrush(isSelected ? Surface : Elevated); graphics.FillPath(b, p);
+                    using var pen = new Pen(Divider); graphics.DrawPath(pen, p);
+                }
+                int imgIdx = item?.ImageIndex ?? -1;
+                if (imgIdx >= 0 && imgIdx < _icons.Images.Count)
+                {
+                    var img = _icons.Images[imgIdx];
+                    if (img != null)
+                    {
+                        int s = 20;
+                        graphics.DrawImage(img,
+                            new Rectangle((int)(iconBox.X + (28 - s) / 2f), (int)(iconBox.Y + (28 - s) / 2f), s, s),
+                            new Rectangle(0, 5, 38, 38), GraphicsUnit.Pixel);
+                    }
+                }
+                bool bold = g?.IsForeground == true;
+                Font font = bold ? _boldFont : _list.Font;
+                var rect = new Rectangle(bounds.X + 58, bounds.Y, Math.Max(0, bounds.Width - 64), bounds.Height);
+                TextRenderer.DrawText(graphics, text, font, rect, Ink,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                if (g != null && _engine.IsLocked(g.Key))
+                {
+                    int nameW = TextRenderer.MeasureText(text, font).Width;
+                    int lx = rect.X + Math.Min(nameW, rect.Width - 16) + 6;
+                    int ly = bounds.Y + bounds.Height / 2 - 4;
+                    if (lx + 12 < bounds.Right)
+                    {
+                        using var pen = new Pen(Accent, 1.4f);
+                        graphics.DrawArc(pen, lx + 2, ly - 5, 8, 8, 180, 180);
+                        graphics.DrawRectangle(pen, lx + 1, ly - 1, 10, 8);
+                    }
+                }
+                return;
+            }
+            case 1:
+            {
+                double maxMb = _snapshot != null && _snapshot.Groups.Count > 0 ? Math.Max(100, _snapshot.Groups.Max(x => x.WorkingSetMb)) : 100;
+                double ratio = g != null ? Math.Clamp(g.WorkingSetMb / maxMb, 0, 1) : 0;
+                var valRect = new Rectangle(bounds.X + 6, bounds.Y + 6, bounds.Width - 16, 18);
+                TextRenderer.DrawText(graphics, text, Mono(9.4f, FontStyle.Bold), valRect, Ink,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                var barRect = new RectangleF(bounds.Right - 72, bounds.Bottom - 10, 62, 3.5f);
+                using (var p = RoundedRectPath(barRect, 2f))
+                {
+                    using var b = new SolidBrush(Divider); graphics.FillPath(b, p);
+                    float fw = (float)Math.Round(barRect.Width * ratio);
+                    if (fw > 1f)
+                    {
+                        var fillRect = new RectangleF(barRect.X, barRect.Y, Math.Max(4f, fw), 3.5f);
+                        using var fb = new SolidBrush(g != null ? _colorByKey.GetValueOrDefault(g.Key, Accent) : Accent);
+                        using var fp = RoundedRectPath(fillRect, 2f);
+                        graphics.FillPath(fb, fp);
+                    }
+                }
+                return;
+            }
+            case 2:
+            {
+                var rect = new Rectangle(bounds.X + 4, bounds.Y, bounds.Width - 14, bounds.Height);
+                TextRenderer.DrawText(graphics, text, Mono(9.4f), rect, Ink2,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                return;
+            }
+            case 3:
+            {
+                if (g == null) return;
+                var (kind, status, _, _) = Describe(g);
+                DrawBadge(graphics, new Rectangle(bounds.X + 8, bounds.Y + (bounds.Height - 22) / 2, Math.Max(40, bounds.Width - 14), 22), kind, status, g, _colorByKey.GetValueOrDefault(g.Key, Accent));
+                return;
+            }
+            default:
+            {
+                var rect = new Rectangle(bounds.X + 4, bounds.Y, Math.Max(0, bounds.Width - 20), bounds.Height);
+                TextRenderer.DrawText(graphics, text, Ui(9f), rect, Ink2,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                return;
+            }
         }
+    }
 
-        bool bold = columnIndex == 0 && g?.IsForeground == true;
-        Font font = bold ? _boldFont : _list.Font;
-        int pad = columnIndex == 0 ? 36 : 10;
-        int rightInset = columnIndex == 4 ? 14 : 0;
-        var rect = new Rectangle(bounds.X + pad, bounds.Y, Math.Max(0, bounds.Width - pad - rightInset), bounds.Height);
-        TextRenderer.DrawText(graphics, text, font, rect, Ink,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    private void DrawBadge(Graphics g, Rectangle bounds, string kind, string text, GroupInfo? grp, Color groupColor)
+    {
+        Color fore = kind switch { "active" => StActive, "sleep" => StSleep, "idle" => StIdle, _ => StOpen };
+        var font = Ui(8.25f, FontStyle.Bold);
+        int textW = TextRenderer.MeasureText(text, font).Width;
+        int iconW = kind == "idle" ? 20 : 16;
+        int w = Math.Min(bounds.Width, textW + iconW + 16);
+        var rect = new Rectangle(bounds.X, bounds.Y, w, bounds.Height);
+        using (var path = RoundedRectPath(rect, rect.Height / 2))
+        {
+            using var b = new SolidBrush(WithAlpha(fore, 34));
+            g.FillPath(b, path);
+            using var p = new Pen(WithAlpha(fore, 90), 1f);
+            g.DrawPath(p, path);
+        }
+        int cx = rect.X + 10, cy = rect.Y + rect.Height / 2;
+        switch (kind)
+        {
+            case "active":
+            {
+                using (var b = new SolidBrush(fore)) g.FillEllipse(b, cx - 3, cy - 3, 6, 6);
+                using (var p = new Pen(WithAlpha(StActive, 110), 1.2f))
+                    g.DrawEllipse(p, cx - 6, cy - 6, 12, 12);
+                break;
+            }
+            case "open":
+            {
+                using var p = new Pen(fore, 1.5f);
+                g.DrawEllipse(p, cx - 3, cy - 3, 6, 6);
+                break;
+            }
+            case "idle":
+            {
+                double ratio = 1;
+                if (grp != null)
+                {
+                    var rt = _engine.RuntimeFor(grp.Key);
+                    if (rt.IdleSince is { } since && _settings.AutoDeepSleep)
+                    {
+                        int remain = Math.Max(0, _settings.IdleSeconds - (int)(DateTime.Now - since).TotalSeconds);
+                        ratio = Math.Clamp(remain / (double)Math.Max(1, _settings.IdleSeconds), 0, 1);
+                        text = $"{remain}s";
+                        textW = TextRenderer.MeasureText(text, font).Width;
+                    }
+                }
+                using (var p = new Pen(WithAlpha(StIdle, 70), 1.6f))
+                    g.DrawEllipse(p, cx - 5, cy - 5, 10, 10);
+                using (var p = new Pen(StIdle, 1.6f))
+                    g.DrawArc(p, cx - 5, cy - 5, 10, 10, -90, (int)(360 * ratio));
+                break;
+            }
+            default: // sleep - bulan sabit
+            {
+                using var region = new Region(new Rectangle(cx - 4, cy - 5, 9, 10));
+                var cut = new Region(new Rectangle(cx - 1, cy - 7, 8, 9));
+                region.Exclude(cut);
+                using (var b = new SolidBrush(fore)) g.FillRegion(b, region);
+                cut.Dispose(); region.Dispose();
+                break;
+            }
+        }
+        var textRect = new Rectangle(rect.X + iconW + 2, rect.Y, Math.Max(10, rect.Width - iconW - 10), rect.Height);
+        TextRenderer.DrawText(g, text, font, textRect, fore,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
 
     private void RefreshList()
@@ -185,15 +331,11 @@ internal sealed partial class MainForm
         try
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            int aktif = 0, sleep = 0, diam = 0;
             for (int i = 0; i < _snapshot.Groups.Count; i++)
             {
                 var g = _snapshot.Groups[i];
                 seen.Add(g.Key);
-                var (status, note, sleeping) = Describe(g);
-                if (sleeping) sleep++;
-                else if (status.Contains("Diam")) diam++;
-                else aktif++;
+                var (_, status, note, _) = Describe(g);
 
                 if (!_itemsByKey.TryGetValue(g.Key, out var item))
                 {
@@ -214,13 +356,10 @@ internal sealed partial class MainForm
                 }
 
                 item.ImageIndex = IconIndexFor(g);
-                item.Font = g.IsForeground ? _boldFont : _list.Font;
                 item.SubItems[0].Text = g.DisplayName;
-                item.SubItems[1].Text = $"{g.WorkingSetMb:F0} MB";
+                item.SubItems[1].Text = $"{N0((int)g.WorkingSetMb)} MB";
                 item.SubItems[2].Text = g.Count.ToString();
                 item.SubItems[3].Text = status;
-                item.SubItems[3].ForeColor = sleeping ? StSleep
-                    : status.Contains("Aktif") || status.Contains("Sedang") ? StAktif : Accent;
                 item.SubItems[4].Text = note;
             }
 
@@ -233,9 +372,9 @@ internal sealed partial class MainForm
 
             if (_snapshot.Groups.Count == 0 && _emptyItem == null)
             {
-                _emptyItem = new ListViewItem("(belum ada app terdeteksi)") { Tag = null };
+                _emptyItem = new ListViewItem(L("(belum ada app terdeteksi)", "(no apps detected)")) { Tag = null };
                 while (_emptyItem.SubItems.Count < 5) _emptyItem.SubItems.Add("");
-                _emptyItem.SubItems[4].Text = "Tunggu sebentar, atau klik tombol putar di kartu RAM untuk memperbarui.";
+                _emptyItem.SubItems[4].Text = L("Tunggu sebentar, atau klik segarkan untuk memperbarui.", "Wait a moment, or click refresh to update.");
                 _list.Items.Add(_emptyItem);
             }
             else if (_snapshot.Groups.Count > 0 && _emptyItem != null)
@@ -244,12 +383,110 @@ internal sealed partial class MainForm
                 _emptyItem = null;
             }
 
-            _heroPanel.CountAktif = aktif;
-            _heroPanel.CountSleep = sleep;
-            _heroPanel.CountDiam = diam;
+            if (_selectedKey == null && _snapshot.Groups.Count > 0)
+                _selectedKey = _snapshot.Groups[0].Key;
+            if (_selectedKey != null && _list.SelectedItems.Count == 0)
+            {
+                foreach (ListViewItem it in _list.Items)
+                    if (it.Tag is string k && k.Equals(_selectedKey, StringComparison.OrdinalIgnoreCase)) { it.Selected = true; break; }
+            }
         }
         finally { _list.EndUpdate(); }
         _list.Invalidate();
         UpdateListEdge();
+    }
+
+    private void RenderInspector()
+    {
+        var g = SelectedGroup();
+        if (g == null || _inspectorFlow == null) return;
+        var (kind, status, _, sleeping) = Describe(g);
+        Color gc = _colorByKey.GetValueOrDefault(g.Key, Accent);
+
+        try
+        {
+            int idx = IconIndexFor(g);
+            var img = idx >= 0 && idx < _icons.Images.Count ? _icons.Images[idx] : null;
+            _inspIco.Image = img;
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Inspector] ikon: {ex.Message}"); }
+
+        _inspName.Text = g.DisplayName;
+        _inspMb.Text = $"{N0((int)g.WorkingSetMb)} MB";
+        var rt = _engine.RuntimeFor(g.Key);
+        string badgeText = status;
+        if (kind == "idle" && rt.IdleSince is { } since && _settings.AutoDeepSleep)
+        {
+            int remain = Math.Max(0, _settings.IdleSeconds - (int)(DateTime.Now - since).TotalSeconds);
+            badgeText = $"{remain}s";
+        }
+        Color fore = kind switch { "active" => StActive, "sleep" => StSleep, "idle" => StIdle, _ => StOpen };
+        _inspBadge.Text = badgeText;
+        _inspBadge.Width = TextRenderer.MeasureText(badgeText, _inspBadge.Font).Width + 32;
+        _inspBadge.BackColor = Surface;
+        _inspBadge.ForeColor = fore;
+        _inspBadge.Region = null;
+        _inspBadge.Location = new Point(0, 24);
+        _inspBadge.Invalidate();
+
+        _spark.Data.Clear();
+        if (_histByKey.TryGetValue(g.Key, out var q)) foreach (double v in q) _spark.Data.Enqueue(v);
+        _spark.LineColor = gc;
+        _spark.Invalidate();
+
+        if (_specValLabels.TryGetValue("sp_proc", out var vProc)) vProc.Text = g.Count.ToString();
+        if (_specValLabels.TryGetValue("sp_cpu", out var vCpu)) vCpu.Text = $"{F1(g.CpuPercent)}%";
+        if (_specValLabels.TryGetValue("sp_threads", out var vTh)) vTh.Text = g.ThreadCountTotal > 0 ? g.ThreadCountTotal.ToString() : "—";
+        if (_specValLabels.TryGetValue("sp_handles", out var vHa)) vHa.Text = g.HandleCountTotal > 0 ? N0(g.HandleCountTotal) : "—";
+        if (_specValLabels.TryGetValue("sp_saved", out var vSa)) vSa.Text = $"{N0((int)_savedByKey.GetValueOrDefault(g.Key))} MB";
+        if (_specValLabels.TryGetValue("sp_idle", out var vId))
+            vId.Text = sleeping ? T("st_sleep")
+                : kind == "idle" && rt.IdleSince is { } s2 ? $"{Math.Max(0, _settings.IdleSeconds - (int)(DateTime.Now - s2).TotalSeconds)}s"
+                : "—";
+
+        _btnChildren.Text = $"{T("sp_children").ToUpperInvariant()}  {(_childrenOpen ? "▾" : "▸")}";
+        _childList.Visible = _childrenOpen;
+        RenderChildren(g, gc);
+        _inspectorFlow.Invalidate();
+    }
+
+    private void RenderChildren(GroupInfo g, Color gc)
+    {
+        foreach (Control c in _childList.Controls) c.Dispose();
+        _childList.Controls.Clear();
+        var procs = g.Processes.OrderByDescending(p => p.WorkingSet).Take(10).ToList();
+        double maxMb = Math.Max(10, procs.Select(p => p.WorkingSet / 1024.0 / 1024.0).DefaultIfEmpty(10).Max());
+        _childList.AutoScrollMinSize = new Size(0, procs.Count * 23);
+        int w = Math.Max(140, _childList.DisplayRectangle.Width);
+        int rowIdx = 0;
+        foreach (var p in procs)
+        {
+            double mb = p.WorkingSet / 1024.0 / 1024.0;
+            var row = new Panel { Width = w, Height = 18, Location = new Point(0, rowIdx * 23), BackColor = Surface };
+            rowIdx++;
+            var name = new Label
+            {
+                Text = $"{p.Name}", Font = Mono(8.25f), ForeColor = Ink2, AutoSize = false,
+                Location = new Point(0, 1), Width = Math.Max(50, w - 126), Height = 16,
+            };
+            float ratio = (float)Math.Clamp(mb / maxMb, 0, 1);
+            var bar = new Panel { BackColor = Surface, Tag = "keep", Location = new Point(w - 118, 7), Width = 48, Height = 5 };
+            bar.Paint += (_, pe) =>
+            {
+                pe.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var tp = RoundedRectPath(new RectangleF(0, 0, bar.Width, 4), 2f);
+                using (var tb = new SolidBrush(Divider)) pe.Graphics.FillPath(tb, tp);
+                float fw = Math.Max(4f, bar.Width * ratio);
+                using var fp = RoundedRectPath(new RectangleF(0, 0, fw, 4), 2f);
+                using (var fb = new SolidBrush(gc)) pe.Graphics.FillPath(fb, fp);
+            };
+            var mbLbl = new Label
+            {
+                Text = $"{N0((int)mb)} MB", Font = Mono(8.25f), ForeColor = Ink, AutoSize = false, TextAlign = ContentAlignment.MiddleRight,
+                Location = new Point(w - 64, 1), Width = 62, Height = 16
+            };
+            row.Controls.Add(name); row.Controls.Add(bar); row.Controls.Add(mbLbl);
+            _childList.Controls.Add(row);
+        }
     }
 }

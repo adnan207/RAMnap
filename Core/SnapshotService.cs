@@ -78,6 +78,10 @@ internal sealed class SnapshotService
                     System.Diagnostics.Debug.WriteLine($"[Snapshot] MainModule pid {pid} gagal: {ex.Message}");
                 }
 
+                int threads = 0, handles = 0;
+                try { threads = p.Threads.Count; } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Snapshot] Threads pid {pid}: {ex.Message}"); }
+                try { handles = p.HandleCount; } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Snapshot] HandleCount pid {pid}: {ex.Message}"); }
+
                 TimeSpan cpu = p.TotalProcessorTime;
                 ulong io = NativeMethods.GetIoBytes((uint)pid);
                 int parent = NativeMethods.GetParentPid((uint)pid);
@@ -100,7 +104,8 @@ internal sealed class SnapshotService
                 {
                     Pid = pid, ParentPid = parent, Name = name, WorkingSet = ws,
                     PrivateBytes = priv, HasMainWindow = hasWindow, WindowMinimized = windowMinimized,
-                    ExePath = exePath, CpuPercent = cpuPct, IoBytesPerSec = ioRate
+                    ExePath = exePath, ThreadCount = threads, HandleCount = handles,
+                    CpuPercent = cpuPct, IoBytesPerSec = ioRate
                 };
                 procs.Add(info);
                 byPid[pid] = info;

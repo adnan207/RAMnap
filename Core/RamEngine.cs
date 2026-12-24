@@ -38,7 +38,7 @@ internal sealed class RamEngine
     private void Log(string msg) => LogAdded?.Invoke($"[{DateTime.Now:HH:mm:ss}] {msg}");
 
     private bool HasHeavyProcess(GroupInfo g) => g.Processes.Any(p => NeverSuspendProcesses.Contains(p.Name));
-    private bool IsMediaOrBrowser(string key) => _settings.NeverSuspendGroups.Contains(key, StringComparer.OrdinalIgnoreCase);
+    private bool IsMediaOrBrowser(string key) => _settings.ProtectAudio && _settings.NeverSuspendGroups.Contains(key, StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> ServerGroups =
         ["bun", "node", "agy", "opencode", "python", "pythonw", "java", "javaw", "deno", "ruby", "php"];

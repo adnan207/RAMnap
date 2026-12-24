@@ -1,63 +1,96 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 namespace Ramnap.UI.Controls;
-
 using static Ramnap.UI.Theme;
 
+/// <summary>Tab titlebar: teks dengan hover pill lembut dan transisi warna 60fps.</summary>
 internal sealed class NavTabButton : Button
+{
+    private bool _isActiveTab;
+    private bool _hover;
+    private float _hoverT;
+    private readonly System.Windows.Forms.Timer _anim = new() { Interval = 16 };
+    public bool ReduceMotion { get; set; }
+
+    public bool IsActiveTab
     {
-        private bool _isActiveTab;
-        private bool _hover, _down;
+        get => _isActiveTab;
+        set { if (_isActiveTab != value) { _isActiveTab = value; Invalidate(); } }
+    }
 
-        public bool IsActiveTab
+    public NavTabButton()
+    {
+        Font = new Font(UiFamily, 9.4f, FontStyle.Regular);
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 0;
+        BackColor = Surface;
+        DoubleBuffered = true;
+        Cursor = Cursors.Hand;
+        TabStop = false;
+        _anim.Tick += (_, _) =>
         {
-            get => _isActiveTab;
-            set { if (_isActiveTab != value) { _isActiveTab = value; Invalidate(); } }
+            float target = _hover ? 1f : 0f;
+            _hoverT += (target - _hoverT) * 0.24f;
+            if (Math.Abs(target - _hoverT) < 0.008f) _hoverT = target;
+            Invalidate();
+            if (_hoverT == target) _anim.Stop();
+        };
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hover = true;
+        if (ReduceMotion) { _hoverT = 1f; Invalidate(); } else _anim.Start();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = false;
+        if (ReduceMotion) { _hoverT = 0f; Invalidate(); } else _anim.Start();
+    }
+
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+        using (var bb = new SolidBrush(BackColor.A > 0 ? BackColor : Surface)) g.FillRectangle(bb, ClientRectangle);
+
+        if (!_isActiveTab && _hoverT > 0.01f)
+        {
+            var pill = new RectangleF(4f, 11f, Math.Max(4f, Width - 8f), Math.Max(8f, Height - 22f));
+            using var p = RoundedRectPath(pill, 8f);
+            using var hb = new SolidBrush(WithAlpha(Hover, (int)(_hoverT * 155)));
+            g.FillPath(hb, p);
         }
 
-        public NavTabButton()
+        Color fore = _isActiveTab ? Ink : Lerp(Ink2, Ink, _hoverT);
+        using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
+        using var b = new SolidBrush(fore);
+        g.DrawString(Text, Font, b, ClientRectangle, fmt);
+        if (Focused && ShowFocusCues)
         {
-            Font = new Font("Segoe UI", 9f);
-            FlatStyle = FlatStyle.Flat;
-            FlatAppearance.BorderSize = 0;
-            BackColor = Color.FromArgb(26, 26, 26);
-            DoubleBuffered = true;
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; _down = false; Invalidate(); }
-        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); _down = true; Invalidate(); }
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _down = false; Invalidate(); }
-        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
-        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAlias;
-            var rect = new Rectangle(2, 2, Width - 4, Height - 4);
-            if (rect.Width <= 4 || rect.Height <= 4) return;
-
-            using (var bg = new SolidBrush(BackColor)) g.FillRectangle(bg, ClientRectangle);
-            bool raised = _hover || _down || Focused;
-            if (raised)
-            {
-                Color fill = _down ? Color.FromArgb(38, 38, 44) : Color.FromArgb(48, 48, 54);
-                using var path = RoundedRectPath(rect, 6);
-                using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
-                if (Focused)
-                {
-                    using var pen = new Pen(Color.FromArgb(150, 150, 150));
-                    g.DrawPath(pen, path);
-                }
-            }
-
-            Color fore = _isActiveTab ? Accent : raised ? Ink : ForeColor;
-            using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            using var textBrush = new SolidBrush(fore);
-            g.SetClip(rect);
-            g.DrawString(Text, Font, textBrush, rect, fmt);
-            g.ResetClip();
+            using var p = new Pen(WithAlpha(Accent, 160), 1f);
+            using var fp = RoundedRectPath(new RectangleF(4f, 10f, Width - 9f, Height - 20f), 8f);
+            g.DrawPath(p, fp);
         }
     }
+
+    private static Color Lerp(Color a, Color b, float t) =>
+        Color.FromArgb(
+            (int)(a.A + (b.A - a.A) * t),
+            (int)(a.R + (b.R - a.R) * t),
+            (int)(a.G + (b.G - a.G) * t),
+            (int)(a.B + (b.B - a.B) * t));
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _anim.Dispose();
+        base.Dispose(disposing);
+    }
+}

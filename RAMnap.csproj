@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>RAMnap</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <RootNamespace>Ramnap</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -22,7 +22,17 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\RAMnap.ico" LogicalName="RAMnap.ico" />
-    <EmbeddedResource Include="Assets\ramnap-brand.png" LogicalName="RAMnap-brand.png" />
+    <EmbeddedResource Include="Assets\ramnap-brand.png" LogicalName="Ramnap-brand.png" />
+    <EmbeddedResource Include="Assets\fonts\PlusJakartaSans-Regular.ttf" LogicalName="Ramnap.fonts.PlusJakartaSans-Regular.ttf" />
+    <EmbeddedResource Include="Assets\fonts\PlusJakartaSans-Medium.ttf" LogicalName="Ramnap.fonts.PlusJakartaSans-Medium.ttf" />
+    <EmbeddedResource Include="Assets\fonts\PlusJakartaSans-SemiBold.ttf" LogicalName="Ramnap.fonts.PlusJakartaSans-SemiBold.ttf" />
+    <EmbeddedResource Include="Assets\fonts\PlusJakartaSans-Bold.ttf" LogicalName="Ramnap.fonts.PlusJakartaSans-Bold.ttf" />
+    <EmbeddedResource Include="Assets\fonts\PlusJakartaSans-ExtraBold.ttf" LogicalName="Ramnap.fonts.PlusJakartaSans-ExtraBold.ttf" />
+    <EmbeddedResource Include="Assets\fonts\JetBrainsMono-Regular.ttf" LogicalName="Ramnap.fonts.JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="Assets\fonts\JetBrainsMono-Medium.ttf" LogicalName="Ramnap.fonts.JetBrainsMono-Medium.ttf" />
+    <EmbeddedResource Include="Assets\fonts\JetBrainsMono-SemiBold.ttf" LogicalName="Ramnap.fonts.JetBrainsMono-SemiBold.ttf" />
+    <EmbeddedResource Include="Assets\fonts\JetBrainsMono-Bold.ttf" LogicalName="Ramnap.fonts.JetBrainsMono-Bold.ttf" />
+    <Content Include="i18n\strings.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="tests\**\*.cs" />
     <None Remove="tests\**\*" />
   </ItemGroup>

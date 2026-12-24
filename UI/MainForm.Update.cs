@@ -35,15 +35,38 @@ internal sealed partial class MainForm
         _btnCheckUpdate.Click += (_, _) => Safe(() => StartUpdateCheck(manual: true));
     }
 
+    private Control? _cachedUpdateRow;
+    private Label? _cachedUpdateVersionLabel;
+
     /// <summary>Tombol dan checkbox pembaruan di tab Pengaturan, satu baris
-    /// terpisah di bawah pengaturan otomatis.</summary>
+    /// terpisah di bawah pengaturan otomatis. Dibangun sekali lalu dipakai ulang
+    /// saat tab Pengaturan digambar ulang (tema/bahasa).</summary>
     private Control BuildUpdateRow()
     {
-        _chkUpdates.Text = "Cek pembaruan otomatis";
+        if (_cachedUpdateRow != null)
+        {
+            _chkUpdates.Text = _lang == "en" ? "Check for updates automatically" : "Cek pembaruan otomatis";
+            _chkUpdates.Width = TextRenderer.MeasureText(_chkUpdates.Text, _chkUpdates.Font).Width + 32;
+            _chkUpdates.Checked = _settings.AutoCheckUpdates;
+            _chkUpdates.BackColor = Surface;
+            _chkUpdates.ForeColor = Ink;
+            _btnCheckUpdate.Text = _lang == "en" ? "Check for updates" : "Periksa pembaruan";
+            if (_cachedUpdateVersionLabel != null)
+            {
+                _cachedUpdateVersionLabel.BackColor = Surface;
+                _cachedUpdateVersionLabel.ForeColor = Ink2;
+            }
+            _cachedUpdateRow.BackColor = Surface;
+            return _cachedUpdateRow;
+        }
+        _chkUpdates.Text = _lang == "en" ? "Check for updates automatically" : "Cek pembaruan otomatis";
         _chkUpdates.Checked = _settings.AutoCheckUpdates;
         _chkUpdates.AutoSize = false;
-        _chkUpdates.Width = TextRenderer.MeasureText(_chkUpdates.Text, _chkUpdates.Font).Width + 28;
+        _chkUpdates.Height = 26;
+        _chkUpdates.Width = TextRenderer.MeasureText(_chkUpdates.Text, _chkUpdates.Font).Width + 32;
         _chkUpdates.Margin = new Padding(0, 2, 0, 0);
+        _chkUpdates.BackColor = Surface;
+        _chkUpdates.ForeColor = Ink;
         _chkUpdates.CheckedChanged += (_, _) =>
         {
             _settings.AutoCheckUpdates = _chkUpdates.Checked;
@@ -54,19 +77,33 @@ internal sealed partial class MainForm
             if (_chkUpdates.Checked) Safe(() => StartUpdateCheck(manual: false));
         };
 
-        var row = new FlowLayoutPanel
+        _btnCheckUpdate.Text = _lang == "en" ? "Check for updates" : "Periksa pembaruan";
+        _btnCheckUpdate.Margin = new Padding(0);
+
+        var row = new Panel
         {
-            Dock = DockStyle.Top, Height = 30, BackColor = Color.Transparent,
-            WrapContents = false, Padding = new Padding(0, 2, 0, 0), Margin = new Padding(0)
+            Height = 36, BackColor = Surface, Tag = "fullrow", Margin = new Padding(0)
+        };
+        var left = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left, AutoSize = true, WrapContents = false,
+            BackColor = Surface, Padding = new Padding(16, 4, 0, 0), Margin = new Padding(0)
         };
         var label = new Label
         {
             Text = $"RAMnap {UpdateService.DisplayVersion}",
-            ForeColor = Muted, AutoSize = true, Margin = new Padding(0, 6, 0, 0)
+            ForeColor = Ink2, BackColor = Surface, AutoSize = true, Margin = new Padding(14, 5, 0, 0)
         };
-        row.Controls.Add(_chkUpdates);
-        row.Controls.Add(label);
+        _cachedUpdateVersionLabel = label;
+        left.Controls.Add(_chkUpdates);
+        left.Controls.Add(label);
+        row.Controls.Add(left);
+
+        _btnCheckUpdate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         row.Controls.Add(_btnCheckUpdate);
+        row.Resize += (_, _) => _btnCheckUpdate.Location = new Point(Math.Max(16, row.Width - _btnCheckUpdate.Width - 16), Math.Max(0, (row.Height - _btnCheckUpdate.Height) / 2));
+        _btnCheckUpdate.Location = new Point(Math.Max(16, row.Width - _btnCheckUpdate.Width - 16), Math.Max(0, (row.Height - _btnCheckUpdate.Height) / 2));
+        _cachedUpdateRow = row;
         return row;
     }
 

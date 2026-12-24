@@ -26,40 +26,41 @@ internal sealed class DarkCheckBox : CheckBox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
             g.SetClip(ClientRectangle);
-            using (var bg = new SolidBrush(BackColor)) g.FillRectangle(bg, ClientRectangle);
+            Color parentBg = Parent != null && Parent.BackColor.A == 255 ? Parent.BackColor : Surface;
+            using (var bg = new SolidBrush(parentBg)) g.FillRectangle(bg, ClientRectangle);
 
-            if (Focused)
+            if (Focused && ShowFocusCues)
             {
-                using var path = RoundedRectPath(new Rectangle(0, 0, Width - 1, Height - 1), 4);
-                using var pen = new Pen(Color.FromArgb(150, 150, 150));
+                using var path = RoundedRectPath(new RectangleF(0.5f, 0.5f, Width - 2f, Height - 2f), 6f);
+                using var pen = new Pen(WithAlpha(Accent, 160), 1f);
                 g.DrawPath(pen, path);
             }
 
             int box = 16;
-            var boxRect = new Rectangle(1, (Height - box) / 2, box, box);
+            var boxRect = new RectangleF(1f, (Height - box) / 2f, box, box);
             bool on = CheckState == CheckState.Checked;
-            Color fill = on ? Color.FromArgb(52, 44, 24) : _hover ? Color.FromArgb(51, 51, 51) : Color.FromArgb(38, 38, 38);
-            Color border = on ? Accent : _hover ? Ink : Color.FromArgb(122, 122, 122);
-            using (var path = RoundedRectPath(boxRect, 4))
+            Color fill = on ? AccentSoft : _hover ? Hover : Elevated;
+            Color border = on ? Accent : _hover ? Ink3 : Border;
+            using (var path = RoundedRectPath(boxRect, 5f))
             {
                 using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
-                using var pen = new Pen(border);
+                using var pen = new Pen(border, 1f);
                 g.DrawPath(pen, path);
             }
             if (on)
             {
-                using var pen = new Pen(Accent, 2f);
-                g.DrawLine(pen, boxRect.X + 3.5f, boxRect.Y + 8.5f, boxRect.X + 6.5f, boxRect.Y + 11.5f);
-                g.DrawLine(pen, boxRect.X + 6.5f, boxRect.Y + 11.5f, boxRect.X + 12.5f, boxRect.Y + 4.5f);
+                using var pen = new Pen(Accent, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                g.DrawLine(pen, boxRect.X + 3.8f, boxRect.Y + 8.3f, boxRect.X + 6.7f, boxRect.Y + 11.4f);
+                g.DrawLine(pen, boxRect.X + 6.7f, boxRect.Y + 11.4f, boxRect.X + 12.2f, boxRect.Y + 4.8f);
             }
             else if (CheckState == CheckState.Indeterminate)
             {
-                using var pen = new Pen(Ink, 2f);
-                g.DrawLine(pen, boxRect.X + 3.5f, boxRect.Y + 8f, boxRect.X + 12.5f, boxRect.Y + 8f);
+                using var pen = new Pen(Ink, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                g.DrawLine(pen, boxRect.X + 4f, boxRect.Y + 8f, boxRect.X + 12f, boxRect.Y + 8f);
             }
 
-            using var fmt = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
-            using var textBrush = new SolidBrush(Enabled ? ForeColor : Color.FromArgb(165, 165, 165));
-            g.DrawString(Text, Font, textBrush, new RectangleF(21, 0, Math.Max(0, Width - 21), Height), fmt);
+            using var fmt = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
+            using var textBrush = new SolidBrush(Enabled ? Ink : Ink3);
+            g.DrawString(Text, Font, textBrush, new RectangleF(24f, 0f, Math.Max(0f, Width - 24f), Height), fmt);
         }
     }
