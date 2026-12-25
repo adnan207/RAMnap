@@ -57,6 +57,9 @@ internal sealed partial class MainForm : Form
     private readonly Stepper _stSec = new();
     private readonly Stepper _stTrim = new();
     private bool _syncingSteppers;
+    private bool _isResizing;
+    private bool _isMaximizedCached;
+    private bool _dwmRoundedSupported = true;
 
     // Titlebar
     private readonly Panel _titlebar = new();
@@ -189,11 +192,20 @@ internal sealed partial class MainForm : Form
         _timer.Start();
         _statusPulseTimer.Tick += (_, _) =>
         {
-            if (_settings.ReduceMotion || !Visible || WindowState == FormWindowState.Minimized) return;
+            if (_isResizing || _settings.ReduceMotion || !Visible || WindowState == FormWindowState.Minimized) return;
             if (_view == "Dashboard") _list.Invalidate();
             else if (_view == T("tab_proc")) _listProc.Invalidate();
         };
         _statusPulseTimer.Start();
+        ResizeBegin += (_, _) => { _isResizing = true; _deck.SuspendLayout(); };
+        ResizeEnd += (_, _) =>
+        {
+            _isResizing = false;
+            _deck.ResumeLayout(true);
+            RenderInspector();
+            UpdateListEdge();
+            Invalidate(true);
+        };
         Resize += (_, _) =>
         {
             CloseThemeCurtain();
@@ -204,9 +216,18 @@ internal sealed partial class MainForm : Form
                 _list.Invalidate(true);
                 Safe(Tick);
             }
-            ApplyWindowCorners();
+            bool maxNow = WindowState == FormWindowState.Maximized;
+            if (maxNow != _isMaximizedCached)
+            {
+                _isMaximizedCached = maxNow;
+                ApplyWindowCorners();
+            }
+            else if (!_dwmRoundedSupported && !maxNow)
+            {
+                SetRounded(this, 14);
+            }
             LayoutTabs(animate: false);
-            UpdateListEdge();
+            if (!_isResizing) UpdateListEdge();
         };
         Shown += (_, _) =>
         {
@@ -231,10 +252,21 @@ internal sealed partial class MainForm : Form
     private void ApplyWindowCorners()
     {
         if (!IsHandleCreated) return;
-        int disabled = 1; // borderless form has no non-client frame to draw
-        Region = null;
-        _ = DwmSetWindowAttribute(Handle, 2, ref disabled, sizeof(int));
-        if (WindowState != FormWindowState.Maximized) SetRounded(this, 22);
+        bool max = WindowState == FormWindowState.Maximized;
+        // DWMWA_WINDOW_CORNER_PREFERENCE (33): 2 = DWMWCP_ROUND, 1 = DWMWCP_DONOTROUND
+        int cornerPref = max ? 1 : 2;
+        int hr = DwmSetWindowAttribute(Handle, 33, ref cornerPref, sizeof(int));
+        if (hr == 0)
+        {
+            _dwmRoundedSupported = true;
+            Region = null;
+        }
+        else
+        {
+            _dwmRoundedSupported = false;
+            if (max) Region = null;
+            else SetRounded(this, 14);
+        }
     }
 
     // ---------- Titlebar ----------
@@ -250,6 +282,7 @@ internal sealed partial class MainForm : Form
             using (var b = new SolidBrush(Surface)) e.Graphics.FillRectangle(b, _titlebar.ClientRectangle);
             using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, _titlebar.Height - 1, _titlebar.Width, _titlebar.Height - 1);
         };
+        _titlebar.Resize += (_, _) => _titlebar.Invalidate();
 
         var brandPanel = new Panel { Dock = DockStyle.Left, Width = 150, BackColor = Surface };
         var ico = new PictureBox { Image = LoadAppIcon()?.ToBitmap(), Size = new Size(26, 26), Location = new Point(16, 13), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Surface };
@@ -361,44 +394,28 @@ internal sealed partial class MainForm : Form
 
     private void BuildResizeEdges()
     {
-        void Edge(DockStyle dock, Cursor cursor, bool horizontal, bool vertical)
+        // Gunakan native Win32 WM_NCLBUTTONDOWN agar resize ditangani langsung oleh DWM
+        // (60/120fps mulus tanpa tearing/kotak hitam saat digeser).
+        void Edge(DockStyle dock, Cursor cursor, int hitTestCode)
         {
-            var p = new Panel { BackColor = Surface };
-            p.Cursor = cursor;
+            var p = new Panel { BackColor = Surface, Cursor = cursor };
             p.MouseDown += (_, e) =>
             {
                 if (e.Button != MouseButtons.Left || WindowState == FormWindowState.Maximized) return;
-                var start = Cursor.Position;
-                var formBounds = Bounds;
-                p.MouseMove += Move;
-                p.MouseUp += Up;
-                void Move(object? s, MouseEventArgs me)
-                {
-                    var cur = Cursor.Position;
-                    var r = formBounds;
-                    if (horizontal && dock == DockStyle.Left) { int dx = cur.X - start.X; r.X += dx; r.Width -= dx; }
-                    if (horizontal && dock == DockStyle.Right) r.Width += cur.X - start.X;
-                    if (vertical && dock == DockStyle.Top) { int dy = cur.Y - start.Y; r.Y += dy; r.Height -= dy; }
-                    if (vertical && dock == DockStyle.Bottom) r.Height += cur.Y - start.Y;
-                    if (!horizontal) r.Width = formBounds.Width;
-                    if (!vertical) r.Height = formBounds.Height;
-                    if (r.Width >= MinimumSize.Width && r.Height >= MinimumSize.Height) Bounds = r;
-                }
-                void Up(object? s, MouseEventArgs me) { p.MouseMove -= Move; p.MouseUp -= Up; }
+                ReleaseCapture();
+                SendMessage(Handle, 0x00A1 /* WM_NCLBUTTONDOWN */, (IntPtr)hitTestCode, IntPtr.Zero);
             };
             Controls.Add(p);
             p.BringToFront();
             p.Tag = "edge:" + dock;
-            p.Resize += (_, _) => PositionEdge(p, dock);
             PositionEdge(p, dock);
         }
-        // posisi awal diatur di Shown/resize via rekursi sederhana
         Shown += (_, _) => { foreach (Control c in Controls) if (c.Tag is string t && t.StartsWith("edge:")) PositionEdge(c, Enum.Parse<DockStyle>(t[5..])); };
         Resize += (_, _) => { foreach (Control c in Controls) if (c.Tag is string t && t.StartsWith("edge:")) PositionEdge(c, Enum.Parse<DockStyle>(t[5..])); };
-        Edge(DockStyle.Left, Cursors.SizeWE, true, false);
-        Edge(DockStyle.Right, Cursors.SizeWE, true, false);
-        Edge(DockStyle.Top, Cursors.SizeNS, false, true);
-        Edge(DockStyle.Bottom, Cursors.SizeNS, false, true);
+        Edge(DockStyle.Left, Cursors.SizeWE, 10 /* HTLEFT */);
+        Edge(DockStyle.Right, Cursors.SizeWE, 11 /* HTRIGHT */);
+        Edge(DockStyle.Top, Cursors.SizeNS, 12 /* HTTOP */);
+        Edge(DockStyle.Bottom, Cursors.SizeNS, 15 /* HTBOTTOM */);
     }
 
     private void PositionEdge(Control p, DockStyle dock)
@@ -510,6 +527,7 @@ internal sealed partial class MainForm : Form
         // Action bar (padding top/bottom 1px supaya garis border 1px utuh dari ujung ke ujung)
         var actionBar = new Panel { Dock = DockStyle.Fill, BackColor = Canvas, Tag = "canvas", Padding = new Padding(0, 1, 0, 1) };
         actionBar.Paint += (_, e) => { using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, 0, actionBar.Width, 0); e.Graphics.DrawLine(p, 0, actionBar.Height - 1, actionBar.Width, actionBar.Height - 1); };
+        actionBar.Resize += (_, _) => actionBar.Invalidate();
         var leftFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Canvas, Tag = "canvas", Padding = new Padding(20, 9, 0, 0) };
         _lblSelectedPrefix.Tag = "target";
         _lblSelectedPrefix.AutoSize = true; _lblSelectedPrefix.Margin = new Padding(0, 6, 4, 0);
@@ -587,7 +605,7 @@ internal sealed partial class MainForm : Form
         _list.Resize += (_, _) =>
         {
             int rest = _list.DisplayRectangle.Width - (196 + 96 + 76 + 162);
-            _list.Columns[4].Width = Math.Max(110, rest);
+            _list.Columns[4].Width = Math.Max(0, rest);
             UpdateListEdge();
         };
         typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(_list, true);
@@ -764,13 +782,23 @@ internal sealed partial class MainForm : Form
                 + _specGrid.Height + _specGrid.Margin.Vertical
                 + _btnChildren.Height + _btnChildren.Margin.Vertical;
             _childList.Height = Math.Max(54, flow.ClientSize.Height - usedH - 4);
+            int rowW = Math.Max(140, _childList.ClientSize.Width - 2);
+            foreach (Control row in _childList.Controls)
+            {
+                row.Width = rowW;
+                if (row.Controls.Count >= 3)
+                {
+                    row.Controls[0].Width = Math.Max(50, rowW - 126);
+                    row.Controls[1].Location = new Point(Math.Max(52, rowW - 118), 7);
+                    row.Controls[2].Location = new Point(Math.Max(104, rowW - 64), 1);
+                }
+            }
         }
 
+        LayoutSpecCells();
         flow.Resize += (_, _) =>
         {
             LayoutInspector();
-            LayoutSpecCells();
-            RenderInspector();
         };
         LayoutInspector();
         _inspectorFlow = flow;
@@ -1142,7 +1170,7 @@ internal sealed partial class MainForm : Form
         _engine.Evaluate(_snapshot);
         TrackSavedDiffs();
         PushWaveAndHist();
-        if (Visible && WindowState == FormWindowState.Normal)
+        if (Visible && WindowState == FormWindowState.Normal && !_isResizing)
         {
             RefreshList();
             if (_view == "Dashboard") RenderInspector();

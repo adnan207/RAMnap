@@ -57,6 +57,7 @@ internal sealed class MemDeckPanel : Panel
 
     public MemDeckPanel()
     {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         DoubleBuffered = true;
         BackColor = Surface;
         Height = 236;

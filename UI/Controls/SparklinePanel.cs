@@ -12,6 +12,7 @@ internal sealed class SparklinePanel : Panel
 
     public SparklinePanel()
     {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         DoubleBuffered = true;
         BackColor = Surface;
         Height = 56;

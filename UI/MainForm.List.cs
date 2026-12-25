@@ -458,7 +458,9 @@ internal sealed partial class MainForm
         var procs = g.Processes.OrderByDescending(p => p.WorkingSet).Take(10).ToList();
         double maxMb = Math.Max(10, procs.Select(p => p.WorkingSet / 1024.0 / 1024.0).DefaultIfEmpty(10).Max());
         _childList.AutoScrollMinSize = new Size(0, procs.Count * 23);
-        int w = Math.Max(140, _childList.DisplayRectangle.Width);
+        _childList.HorizontalScroll.Maximum = 0;
+        _childList.HorizontalScroll.Visible = false;
+        int w = Math.Max(140, _childList.ClientSize.Width - 2);
         int rowIdx = 0;
         foreach (var p in procs)
         {

@@ -16,6 +16,7 @@ sebagai daftar perubahan yang tampil di dialog pembaruan dalam aplikasi.
 - Haluskan sudut jendela dan samakan border dengan tema aktif.
 - Tambahkan animasi geser tombol tema dan pulse status aktif.
 - Terapkan pergantian bahasa langsung ke seluruh daftar dan ringkasan.
+- Rapikan layout dashboard saat ukuran jendela berubah.
 
 ## 1.1.0 — 2026-12-21
 

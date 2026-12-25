@@ -22,6 +22,7 @@ jobs:
           - tests/SleepWakeLifecycleRepro/SleepWakeLifecycleRepro.csproj
           - tests/WakeOnForegroundRepro/WakeOnForegroundRepro.csproj
           - tests/UpdateLogicRepro/UpdateLogicRepro.csproj
+          - tests/ResponsiveLayoutRepro/ResponsiveLayoutRepro.csproj
 
     steps:
       - name: Checkout
@@ -35,6 +36,11 @@ jobs:
       - name: Build
         shell: pwsh
         run: dotnet build "${{ matrix.project }}" -c Release
+
+      - name: Check responsive layout
+        if: matrix.project == 'tests/ResponsiveLayoutRepro/ResponsiveLayoutRepro.csproj'
+        shell: pwsh
+        run: dotnet run --project tests/ResponsiveLayoutRepro/ResponsiveLayoutRepro.csproj -c Release --no-build
 
   publish:
     name: Verify single-file publish

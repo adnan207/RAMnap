@@ -123,6 +123,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: RAMnap ${{ github.ref_name }}
           body_path: release-notes.md
+          overwrite_files: true
           files: |
             release-assets/RAMnap-Setup.exe
             release-assets/RAMnap.exe
