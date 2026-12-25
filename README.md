@@ -15,7 +15,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/dashboard.png" alt="Dashboard RAMnap" width="860">
+  <img src="docs/ramnap-before.png" alt="Task Manager sebelum RAMnap" width="520">
+  <img src="docs/ramnap-after.png" alt="Task Manager sesudah RAMnap" width="520">
+</p>
+
+<p align="center">Task Manager sebelum dan sesudah RAMnap mengelola proses background.</p>
+
+<p align="center">
+  <img src="docs/dashboard.png" alt="Dashboard RAMnap versi terbaru" width="860">
 </p>
 
 ## Fitur
