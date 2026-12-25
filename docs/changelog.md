@@ -11,6 +11,12 @@ sebagai daftar perubahan yang tampil di dialog pembaruan dalam aplikasi.
 - Perbaiki exception saat kembali ke Dashboard setelah membuka Riwayat.
 - Rapikan log aktivitas agar teks membungkus dan tetap terbaca.
 
+## 1.2.1 — 2026-12-25
+
+- Haluskan sudut jendela dan samakan border dengan tema aktif.
+- Tambahkan animasi geser tombol tema dan pulse status aktif.
+- Terapkan pergantian bahasa langsung ke seluruh daftar dan ringkasan.
+
 ## 1.1.0 — 2026-12-21
 
 - Pembaruan dalam aplikasi: RAMnap memeriksa rilis baru sendiri, tanpa perlu unduh manual dari GitHub.

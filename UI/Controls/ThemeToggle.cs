@@ -12,6 +12,7 @@ internal sealed class ThemeToggle : Button
     private long _start; private float _from;
 
     public bool IsLight { get; set; }
+    public bool ReduceMotion { get; set; }
     public event EventHandler? Toggled;
 
     public ThemeToggle()
@@ -21,7 +22,7 @@ internal sealed class ThemeToggle : Button
         AccessibleName = "Ganti tema Gelap / Terang";
         _anim.Tick += (_, _) =>
         {
-            double p = Math.Clamp((Environment.TickCount64 - _start) / 480.0, 0, 1);
+            double p = Math.Clamp((Environment.TickCount64 - _start) / 280.0, 0, 1);
             // Smooth cubic ease-in-out
             double e = p < 0.5 ? 4 * p * p * p : 1 - Math.Pow(-2 * p + 2, 3) / 2;
             _t = _from + ((IsLight ? 1f : 0f) - _from) * (float)e;
@@ -36,7 +37,9 @@ internal sealed class ThemeToggle : Button
     {
         base.OnClick(e);
         IsLight = !IsLight;
-        _from = _t; _start = Environment.TickCount64; _anim.Start();
+        if (ReduceMotion) _t = IsLight ? 1f : 0f;
+        else { _from = _t; _start = Environment.TickCount64; _anim.Start(); }
+        Invalidate();
         Toggled?.Invoke(this, EventArgs.Empty);
     }
 

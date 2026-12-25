@@ -278,9 +278,10 @@ internal sealed partial class MainForm
         {
             case "active":
             {
+                float pulse = _settings.ReduceMotion ? 0 : (float)((Math.Sin(Environment.TickCount64 / 333.0 * Math.PI * 2) + 1) / 2);
                 using (var b = new SolidBrush(fore)) g.FillEllipse(b, cx - 3, cy - 3, 6, 6);
-                using (var p = new Pen(WithAlpha(StActive, 110), 1.2f))
-                    g.DrawEllipse(p, cx - 6, cy - 6, 12, 12);
+                using (var p = new Pen(WithAlpha(StActive, 65 + (int)(75 * pulse)), 1.2f + pulse))
+                    g.DrawEllipse(p, cx - 5 - pulse, cy - 5 - pulse, 10 + 2 * pulse, 10 + 2 * pulse);
                 break;
             }
             case "open":

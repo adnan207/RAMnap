@@ -795,7 +795,7 @@ internal sealed partial class MainForm
         // Gerakan & performa
         var motionBody = SetSection("set_motion");
         _setSwMotion = new ToggleSwitch { Value = _settings.ReduceMotion };
-        _setSwMotion.CheckedChanged += (_, _) => { _settings.ReduceMotion = _setSwMotion.Value; SaveSettings(); _deck.ReduceMotion = _setSwMotion.Value; _deck.Invalidate(); };
+        _setSwMotion.CheckedChanged += (_, _) => { _settings.ReduceMotion = _setSwMotion.Value; _themeToggle.ReduceMotion = _setSwMotion.Value; SaveSettings(); _deck.ReduceMotion = _setSwMotion.Value; _deck.Invalidate(); };
         SetRow(motionBody, 4, 46, T("set_reduce"), _setSwMotion, T("set_reduce_sub"));
         var btnReset = new RamButton { Text = T("set_reset_btn"), AutoSize = true, Padding = new Padding(14, 0, 14, 0) };
         btnReset.Click += (_, _) => Safe(ResetDefaults);

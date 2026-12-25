@@ -19,11 +19,14 @@ internal sealed partial class MainForm : Form
     private static extern int SetPreferredAppMode(int preferredAppMode);
     [DllImport("uxtheme.dll", EntryPoint = "#136", SetLastError = true)]
     private static extern void FlushMenuThemes();
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
 
     private readonly SnapshotService _service = new();
     private readonly AppSettings _settings;
     private readonly RamEngine _engine;
     private readonly System.Windows.Forms.Timer _timer = new();
+    private readonly System.Windows.Forms.Timer _statusPulseTimer = new() { Interval = 16 };
     private IntPtr _fgHook;
     private NativeMethods.WinEventDelegate? _fgProc;
     private readonly NotifyIcon _tray = new();
@@ -184,6 +187,13 @@ internal sealed partial class MainForm : Form
         _timer.Interval = Math.Max(1000, _settings.SampleSeconds * 1000);
         _timer.Tick += (_, _) => Safe(Tick);
         _timer.Start();
+        _statusPulseTimer.Tick += (_, _) =>
+        {
+            if (_settings.ReduceMotion || !Visible || WindowState == FormWindowState.Minimized) return;
+            if (_view == "Dashboard") _list.Invalidate();
+            else if (_view == T("tab_proc")) _listProc.Invalidate();
+        };
+        _statusPulseTimer.Start();
         Resize += (_, _) =>
         {
             CloseThemeCurtain();
@@ -194,13 +204,13 @@ internal sealed partial class MainForm : Form
                 _list.Invalidate(true);
                 Safe(Tick);
             }
-            if (WindowState == FormWindowState.Maximized) Region = null;
-            else SetRounded(this, 14);
+            ApplyWindowCorners();
             LayoutTabs(animate: false);
             UpdateListEdge();
         };
         Shown += (_, _) =>
         {
+            ApplyWindowCorners();
             _emptyPainter.ReleaseHandle();
             _emptyPainter.AssignHandle(_list.Handle);
             _deck.Kick();
@@ -216,6 +226,15 @@ internal sealed partial class MainForm : Form
             if (_startHidden) Hide();
             MaybeAutoCheckUpdates();
         };
+    }
+
+    private void ApplyWindowCorners()
+    {
+        if (!IsHandleCreated) return;
+        int disabled = 1; // borderless form has no non-client frame to draw
+        Region = null;
+        _ = DwmSetWindowAttribute(Handle, 2, ref disabled, sizeof(int));
+        if (WindowState != FormWindowState.Maximized) SetRounded(this, 22);
     }
 
     // ---------- Titlebar ----------
@@ -301,6 +320,7 @@ internal sealed partial class MainForm : Form
 
         _themeToggle.Location = new Point(0, 0);
         _themeToggle.Margin = new Padding(0, -1, 8, 0);
+        _themeToggle.ReduceMotion = _settings.ReduceMotion;
         _themeToggle.SnapToState(Light);
         _themeToggle.Toggled += (_, _) => SetTheme(_themeToggle.IsLight ? "light" : "dark", fromToggle: true);
         cluster.Controls.Add(_themeToggle);
@@ -846,10 +866,15 @@ internal sealed partial class MainForm : Form
             ShowInTaskbar = false;
             DoubleBuffered = true;
             Opacity = 0.99;
-            if (rounded) SetRounded(this, 14);
+            if (rounded)
+            {
+                int disabled = 1;
+                _ = DwmSetWindowAttribute(Handle, 2, ref disabled, sizeof(int));
+                SetRounded(this, 22);
+            }
             _timer.Tick += (_, _) =>
             {
-                double p = Math.Clamp((Environment.TickCount64 - _startTick) / 520.0, 0, 1);
+                double p = Math.Clamp((Environment.TickCount64 - _startTick) / 180.0, 0, 1);
                 // Smooth cubic ease-in-out
                 double ease = p < 0.5 ? 4 * p * p * p : 1 - Math.Pow(-2 * p + 2, 3) / 2;
                 double next = Math.Clamp(1.0 - ease, 0.0, 1.0);
@@ -864,8 +889,7 @@ internal sealed partial class MainForm : Form
 
         public void BeginFade()
         {
-            // Mulai hitung waktu SETELAH tema baru selesai dirender di bawah curtain,
-            // supaya seluruh durasi 520ms benar-benar terlihat dari Opacity 1 -> 0.
+            // Mulai hitung setelah tema baru selesai dirender di bawah curtain.
             _startTick = Environment.TickCount64;
             _timer.Start();
         }
@@ -937,6 +961,7 @@ internal sealed partial class MainForm : Form
         {
             _settings.ThemeName = theme;
             Theme.Apply(theme, _settings.AccentName);
+            ApplyWindowCorners();
             if (!fromToggle) _themeToggle.SnapToState(Light);
             _tabInd.BackColor = Accent;
             SaveSettings();
@@ -976,6 +1001,12 @@ internal sealed partial class MainForm : Form
         SaveSettings();
         ApplyLanguage();
         if (_view == "Pengaturan") BuildSettingsView();
+        RefreshList();
+        RefreshProcList();
+        RefreshHistory();
+        RenderInspector();
+        UpdateDeckData();
+        Invalidate(true);
     }
 
     private void ApplyLanguage()
