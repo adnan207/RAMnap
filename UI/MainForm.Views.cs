@@ -121,6 +121,7 @@ internal sealed partial class MainForm
             using var pen = new Pen(Border, 1f); e.Graphics.DrawPath(pen, p);
         };
         searchBox.Controls.Add(_searchProc);
+        searchBox.Resize += (_, _) => searchBox.Invalidate();
         toolbar.Controls.Add(searchBox);
         toolbar.Resize += (_, _) => searchBox.Location = new Point(Math.Max(20, toolbar.Width - searchBox.Width - 20), 11);
         searchBox.Location = new Point(Math.Max(20, toolbar.Width - searchBox.Width - 20), 11);
@@ -409,10 +410,12 @@ internal sealed partial class MainForm
                 using var d = new Pen(Divider); e.Graphics.DrawLine(d, x, 0, x, kpis.Height - 1);
             }
         };
+        kpis.Resize += (_, _) => kpis.Invalidate();
         root.Controls.Add(kpis, 0, 0);
 
         var chartPanel = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Tag = "surface", Padding = new Padding(20, 10, 20, 12) };
         chartPanel.Paint += (_, e) => { using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, chartPanel.Height - 1, chartPanel.Width, chartPanel.Height - 1); };
+        chartPanel.Resize += (_, _) => chartPanel.Invalidate();
         var chartHead = new Panel { Dock = DockStyle.Top, Height = 28, BackColor = Surface };
         var chartTitle = new Label { Text = T("hist_chart_t"), Tag = "i18n:hist_chart_t", Font = Ui(9f, FontStyle.Bold), ForeColor = Ink2, AutoSize = true, Location = new Point(0, 4) };
         var btnExport = new RamButton { Text = T("btn_export"), Tag = "i18n:btn_export", Primary = true, AutoSize = true, Padding = new Padding(10, 0, 10, 0), Dock = DockStyle.Right };
@@ -606,6 +609,7 @@ internal sealed partial class MainForm
             Dock = DockStyle.Top, Height = 22, Margin = new Padding(0, 0, 0, 10)
         };
         cap.Paint += (_, e) => { using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, cap.Height - 1, cap.Width, cap.Height - 1); };
+        cap.Resize += (_, _) => cap.Invalidate();
         _settingsFlow.Controls.Add(cap);
         var body = new Panel { BackColor = Surface, Margin = new Padding(0, 0, 0, 20) };
         _settingsFlow.Controls.Add(body);
@@ -743,6 +747,7 @@ internal sealed partial class MainForm
             Font = Ui(9f), PlaceholderText = T("set_wl_ph"), Tag = "elevated"
         };
         wlWrap.Controls.Add(wlInput);
+        wlWrap.Resize += (_, _) => wlWrap.Invalidate();
         void LayoutWl()
         {
             int btnW = wlAdd.PreferredSize.Width;
@@ -837,7 +842,13 @@ internal sealed class HistChartPanel : Panel
     private readonly ToolTip _tip = new();
     private int _hover = -1;
 
-    public HistChartPanel() { DoubleBuffered = true; MouseMove += OnMove; MouseLeave += (_, _) => { _tip.Hide(this); _hover = -1; Invalidate(); }; }
+    public HistChartPanel()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        DoubleBuffered = true;
+        MouseMove += OnMove;
+        MouseLeave += (_, _) => { _tip.Hide(this); _hover = -1; Invalidate(); };
+    }
 
     private Rectangle BarRect(int i)
     {
@@ -895,13 +906,19 @@ internal sealed class ThemeCard : Panel
     public bool Active;
     public ThemeCard(bool light)
     {
-        _light = light; DoubleBuffered = true; Cursor = Cursors.Hand; BackColor = Surface;
+        _light = light;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        DoubleBuffered = true;
+        Cursor = Cursors.Hand;
+        BackColor = Surface;
     }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
+        Color parentBg = Parent != null && Parent.BackColor.A == 255 ? Parent.BackColor : Surface;
+        using (var clr = new SolidBrush(parentBg)) g.FillRectangle(clr, ClientRectangle);
         var rect = new RectangleF(0.5f, 0.5f, Width - 2f, Height - 2f);
         using (var p = RoundedRectPath(rect, 12f))
         {
@@ -945,7 +962,7 @@ internal sealed class WhitelistChip : Panel
         };
         x.Click += (_, _) => RemoveClicked?.Invoke(this, EventArgs.Empty);
         Controls.Add(_lbl); Controls.Add(x);
-        Resize += (_, _) => x.Location = new Point(Width - 22, 3);
+        Resize += (_, _) => { x.Location = new Point(Width - 22, 3); Invalidate(); };
         Paint += (_, e) =>
         {
             using var p = RoundedRectPath(new Rectangle(0, 0, Width - 1, Height - 1), Height / 2);

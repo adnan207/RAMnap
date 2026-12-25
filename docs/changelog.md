@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2 — 2026-12-25
+
+- Perbaiki artefak garis vertikal saat jendela diperlebar pada Dashboard, Settings, dan History dengan `ResizeRedraw`.
+- Gunakan Windows 11 DWM rounded corners dan native `WM_NCLBUTTONDOWN` untuk resize lebih mulus.
+- Perbaiki animasi fade perpindahan tema gelap/terang (`520ms` cubic ease-in-out).
+- Rapikan hover/scrollbar tema gelap di tab Processes, padding Settings, dan perataan tombol `×`.
+
 Setiap rilis wajib punya satu bagian `## <versi>` di sini. Workflow rilis
 membaca bagian yang cocok dengan `<Version>` di `RAMnap.csproj` dan memakainya
 sebagai daftar perubahan yang tampil di dialog pembaruan dalam aplikasi.

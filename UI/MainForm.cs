@@ -627,6 +627,7 @@ internal sealed partial class MainForm : Form
         dock.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         dock.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         dock.Paint += (_, e) => { using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, 0, dock.Width, 0); };
+        dock.Resize += (_, _) => dock.Invalidate();
         root.Controls.Add(dock, 0, 3);
 
         var autoPane = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Tag = "surface", Padding = new Padding(20, 10, 16, 8) };
@@ -640,6 +641,7 @@ internal sealed partial class MainForm : Form
 
         var logPane = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Tag = "surface", Padding = new Padding(16, 8, 16, 10) };
         logPane.Paint += (_, e) => { using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, 0, 0, logPane.Height); };
+        logPane.Resize += (_, _) => logPane.Invalidate();
         var logHead = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Surface };
         var logCap = new Label { Text = T("log_title"), Tag = "i18n:log_title", Font = Ui(8.25f, FontStyle.Bold), ForeColor = Ink2, AutoSize = true, Location = new Point(0, 5) };
         var btnCopy = new RamButton { Text = T("btn_copy"), Tag = "i18n:btn_copy", Ghost = true, AutoSize = true, Height = 22, Padding = new Padding(8, 0, 8, 0), Margin = new Padding(0, 2, 4, 0) };
@@ -707,6 +709,7 @@ internal sealed partial class MainForm : Form
         var insp = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Tag = "surface", Padding = new Padding(16, 12, 16, 10), AutoScroll = false };
         _inspPanel = insp;
         insp.Paint += (_, e) => { using var p = new Pen(Border); e.Graphics.DrawLine(p, 0, 0, 0, insp.Height); };
+        insp.Resize += (_, _) => insp.Invalidate();
         split.Controls.Add(insp, 1, 0);
 
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Surface, Padding = new Padding(0) };
