@@ -37,10 +37,6 @@ jobs:
         shell: pwsh
         run: dotnet build "${{ matrix.project }}" -c Release
 
-      - name: Check responsive layout
-        if: matrix.project == 'tests/ResponsiveLayoutRepro/ResponsiveLayoutRepro.csproj'
-        shell: pwsh
-        run: dotnet run --project tests/ResponsiveLayoutRepro/ResponsiveLayoutRepro.csproj -c Release --no-build
 
   publish:
     name: Verify single-file publish

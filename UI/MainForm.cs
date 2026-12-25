@@ -604,7 +604,7 @@ internal sealed partial class MainForm : Form
         _list.Columns.Add(T("col_desc"), 220);
         _list.Resize += (_, _) =>
         {
-            int rest = _list.DisplayRectangle.Width - (196 + 96 + 76 + 162);
+            int rest = _list.DisplayRectangle.Width - 530;
             _list.Columns[4].Width = Math.Max(0, rest);
             UpdateListEdge();
         };
